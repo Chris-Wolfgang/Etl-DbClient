@@ -35,6 +35,24 @@ public class DefaultTotalCountQueryCommandTypeTests
 
 
     [Fact]
+    public async Task CountAsync_when_CommandType_is_StoredProcedure_and_no_TotalCountQuery_explains_why()
+    {
+        using var conn = await TestDb.CreateConnectionWithDataAsync(3);
+        var sut = CreateStoredProcedureExtractor(conn);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.CountAsync());
+
+        Assert.Equal
+        (
+            "The default total-count query wraps the command text as a subquery, which cannot be done " +
+            "for CommandType.StoredProcedure. Assign TotalCountQuery to a query that returns the count.",
+            ex.Message
+        );
+    }
+
+
+
+    [Fact]
     public async Task CountAsync_when_CommandType_is_StoredProcedure_and_TotalCountQuery_is_supplied_uses_it()
     {
         using var conn = await TestDb.CreateConnectionWithDataAsync(3);
