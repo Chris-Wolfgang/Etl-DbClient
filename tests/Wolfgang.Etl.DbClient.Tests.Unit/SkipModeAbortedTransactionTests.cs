@@ -278,6 +278,27 @@ public class SkipModeAbortedTransactionTests
 
 
     [Fact]
+    public async Task LoadAsync_in_Skip_mode_when_the_transaction_is_aborted_explains_the_cause_and_the_fix()
+    {
+        using var conn = CreateConnection();
+        conn.FailFor = PostgresStyleFailures;
+        var sut = CreateSkipLoader(conn);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadAsync(Rows(5)));
+
+        Assert.Equal
+        (
+            "DbLoader: the database aborted the transaction after an earlier row failed " +
+            "(SQLSTATE 25P02), so RowErrorHandling.Skip cannot carry on in it and nothing in it " +
+            "will be committed. On PostgreSQL and CockroachDB set DbLoaderOptions.BatchCommitSize " +
+            "to 1 so each row runs in its own transaction; see the inner exception.",
+            ex.Message
+        );
+    }
+
+
+
+    [Fact]
     public async Task LoadAsync_in_Skip_mode_when_the_transaction_is_aborted_keeps_the_provider_exception_as_inner()
     {
         using var conn = CreateConnection();
