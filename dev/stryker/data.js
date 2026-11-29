@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795357580522,
+  "lastUpdate": 1795933606542,
   "repoUrl": "https://github.com/Chris-Wolfgang/Etl-DbClient",
   "entries": {
     "Mutation score": [
@@ -188,6 +188,33 @@ window.BENCHMARK_DATA = {
           {
             "name": "Mutation score (tests/Wolfgang.Etl.DbClient.Tests.Unit)",
             "value": 86.72,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "fd597b7651aae08841c09f3cec381b639623b469",
+          "message": "build: target net11.0 in the library and the unit/integration tests (#617, 2/2) (#713)\n\n- global.json moves to SDK 11.0.100 (latestFeature), matching repo-template.\n- net11.0 joins the single-line TargetFrameworks of the library, unit and\n  integration test projects, and the net8+ conditional ItemGroups\n  (Microsoft.Bcl.AsyncInterfaces, xunit.runner.visualstudio 3.x, coverlet).\n- CultureInvarianceTests compare the SQLite REAL Price column as double:\n  on net11.0 the double-to-decimal conversion of 0.1 yields\n  0.1000000000000000055511151231m instead of 0.1m.\n- README, CONTRIBUTING and copilot-instructions name SDK 11 / net11.0;\n  changelog fragment added.\n\nCloses #617\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-28T20:39:03Z",
+          "url": "https://github.com/Chris-Wolfgang/Etl-DbClient/commit/fd597b7651aae08841c09f3cec381b639623b469"
+        },
+        "date": 1795933599119,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Mutation score (tests/Wolfgang.Etl.DbClient.Tests.Unit)",
+            "value": 89.29,
             "unit": "%"
           }
         ]
