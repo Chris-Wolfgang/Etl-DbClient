@@ -54,12 +54,16 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     // Fields
     // ------------------------------------------------------------------
 
-    // _connection is not `readonly` because the DbProviderFactory ctor overload
-    // creates the connection itself; the caller-supplied-DbConnection ctors set
-    // it once and never re-assign. _ownsConnection tracks whether ExtractWorkerAsync
-    // is responsible for OpenAsync + Dispose.
-    private readonly DbConnection _connection;
+    // _connection is the caller-supplied connection, or (DbProviderFactory overload) one the
+    // extractor creates itself. It is not readonly because the owned-connection path replaces it
+    // with a fresh connection for each operation after the first (see
+    // RenewOwnedConnectionIfUsed). _ownsConnection tracks whether ExtractWorkerAsync is
+    // responsible for OpenAsync + Dispose.
+    private DbConnection _connection;
     private readonly bool _ownsConnection;
+    private readonly DbProviderFactory? _factory;
+    private readonly string? _connectionString;
+    private bool _ownedConnectionUsed;
     private readonly string _commandText;
 
     // Defensive snapshot of the caller's parameter dictionary. Copying at
@@ -364,6 +368,8 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             options
         )
     {
+        _factory = factory;
+        _connectionString = connectionString;
         ApplyOptions(options);
     }
 
@@ -411,6 +417,29 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             );
         conn.ConnectionString = connectionString;
         return conn;
+    }
+
+
+
+    /// <summary>
+    /// On the owned-connection path every operation disposes its connection when it ends, and
+    /// most providers cannot reopen a disposed connection (SqlConnection clears its connection
+    /// string, Npgsql throws ObjectDisposedException). The first operation uses the connection
+    /// created in the constructor; each later one gets a fresh connection from the same factory.
+    /// </summary>
+    private void RenewOwnedConnectionIfUsed()
+    {
+        if (!_ownsConnection)
+        {
+            return;
+        }
+
+        if (_ownedConnectionUsed && _factory is not null && _connectionString is not null)
+        {
+            _connection = CreateOwnedConnection(_factory, _connectionString, _commandText);
+        }
+
+        _ownedConnectionUsed = true;
     }
 
 
@@ -507,7 +536,9 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     /// <remarks>
     /// Maps onto Dapper's <c>commandTimeout</c> parameter (an <c>int?</c> count
     /// of seconds). Fractional seconds in the supplied <see cref="TimeSpan"/>
-    /// are truncated. A negative <see cref="TimeSpan"/> is rejected.
+    /// are rounded up, so any positive timeout is at least one second (ADO.NET treats 0 as "wait
+    /// indefinitely"), and values beyond <see cref="int.MaxValue"/> seconds are clamped.
+    /// <see cref="TimeSpan.Zero"/> is passed through as 0, which providers read as no timeout. A negative <see cref="TimeSpan"/> is rejected.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The assigned value is negative.
@@ -538,9 +569,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     // Dapper's commandTimeout parameter is `int?` seconds. Centralized here so
     // every call site uses the same conversion (and so future "0 = infinite"
     // semantics, if needed, only have to flip in one place).
-    private int? CommandTimeoutSeconds => _commandTimeout.HasValue
-        ? (int)_commandTimeout.Value.TotalSeconds
-        : null;
+    private int? CommandTimeoutSeconds => CommandTimeoutConverter.ToSeconds(_commandTimeout);
 
 
 
@@ -894,7 +923,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
 
     /// <summary>
     /// The default total count implementation. Wraps <see cref="CommandText"/> in
-    /// <c>SELECT COUNT(*) FROM (...) AS _count</c> and executes it using the same
+    /// <c>SELECT COUNT(*) FROM (...) _count</c> and executes it using the same
     /// connection, parameters, and transaction as the extraction query.
     /// Assign this to <see cref="TotalCountQuery"/> to enable the built-in behavior.
     /// </summary>
@@ -902,7 +931,23 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     /// Trailing semicolons are stripped automatically. If the command text contains
     /// an <c>ORDER BY</c> clause, some database providers (e.g. SQL Server) may reject
     /// it inside a derived table. Use a custom <see cref="TotalCountQuery"/> in that case.
+    /// <para>
+    /// The wrapper only works for a text command: with a <see cref="CommandType"/> other than
+    /// <see cref="System.Data.CommandType.Text"/> (a stored procedure, for example) it throws
+    /// <see cref="InvalidOperationException"/> when invoked, so supply a
+    /// <see cref="TotalCountQuery"/> instead.
+    /// </para>
+    /// <para>
+    /// It counts the whole result set, ignoring server-side paging (<see cref="ServerLimit"/> /
+    /// <see cref="ServerOffset"/>); use a custom <see cref="TotalCountQuery"/> to count a page. The
+    /// derived table is aliased without <c>AS</c> (<c>) _count</c>), which every supported dialect
+    /// accepts - Oracle rejects <c>AS</c> before a table alias.
+    /// </para>
     /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when invoked and <see cref="CommandType"/> is not <see cref="System.Data.CommandType.Text"/>,
+    /// or the command text is empty.
+    /// </exception>
     public Func<CancellationToken, Task<int>> DefaultTotalCountQuery => ExecuteDefaultTotalCountQueryAsync;
 
 
@@ -920,8 +965,10 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     /// <para>
     /// Doesn't mutate any state on the extractor — does not touch
     /// <c>DbReport.TotalItemCount</c>, the stopwatch, or any of the
-    /// progress counters. Safe to call any number of times before, during
-    /// (different cancellation token), or after an <c>ExtractAsync</c>.
+    /// progress counters. Safe to call any number of times before or after an
+    /// <c>ExtractAsync</c>. Do not call it while an extract is still running on the same
+    /// connection: a caller-supplied connection has an open data reader then, which providers
+    /// without multiple active result sets reject.
     /// </para>
     /// <para>
     /// Opens the connection on the owned-connection ctor path before running
@@ -931,6 +978,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     public async Task<int> CountAsync(CancellationToken cancellationToken = default)
     {
         var query = TotalCountQuery ?? DefaultTotalCountQuery;
+        RenewOwnedConnectionIfUsed();
         var needsOpen = (_ownsConnection || ManageConnection) && _connection.State != ConnectionState.Open;
 
         if (!needsOpen)
@@ -938,10 +986,12 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             return await query(cancellationToken).ConfigureAwait(false);
         }
 
-        await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-
         try
         {
+            // Opened inside the try so a failed open still disposes the connection this
+            // extractor created.
+            await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
             return await query(cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -995,6 +1045,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     protected override async IAsyncEnumerable<TRecord> ExtractWorkerAsync([EnumeratorCancellation] CancellationToken token)
 #pragma warning restore MA0051
     {
+        RenewOwnedConnectionIfUsed();
         _stopwatch.Restart();
         _totalItemCount = null;
         LogExtractionStarted();
@@ -1005,17 +1056,22 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
         // try/finally in an async iterator is OK in C# 8+; the iterator runtime
         // routes break/exception through the finally on Dispose.
         var openedHere = false;
-        if ((_ownsConnection || ManageConnection) && _connection.State != ConnectionState.Open)
-        {
-            await _connection.OpenAsync(token).ConfigureAwait(false);
-            openedHere = true;
-        }
+        DbDataReader? dataReader = null;
+        SqlMapper.IDynamicParameters? commandParameters = null;
 
         try
         {
+            // Opened inside the try so a failed open (bad host, cancelled) still disposes the
+            // connection this extractor created.
+            if ((_ownsConnection || ManageConnection) && _connection.State != ConnectionState.Open)
+            {
+                await _connection.OpenAsync(token).ConfigureAwait(false);
+                openedHere = true;
+            }
+
             if (ValidateSchemaOnStart)
             {
-                await DbSchemaValidator.ValidateAsync<TRecord>(_connection, token).ConfigureAwait(false);
+                await DbSchemaValidator.ValidateAsync<TRecord>(_connection, _transaction, token).ConfigureAwait(false);
             }
 
             var param = Parameters ?? _dynamicParameters;
@@ -1042,12 +1098,27 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
                 // Runs ONCE, before the first page. Per page it would fail on page two against
                 // paging's own parameter names, which page one just added.
                 EnsurePagingParametersNotAlreadySupplied();
-                param ??= new DynamicParameters();
+
+                // Never add to the caller's own DynamicParameters: they may reuse it for the
+                // next extract, where the generated names would look like a collision. A copy
+                // shares the caller's parameter entries, so output values still reach them.
+                if (param is not EtlParameterSet)
+                {
+                    var copy = new DynamicParameters();
+                    if (param is DynamicParameters callerParameters)
+                    {
+                        copy.AddDynamicParams(callerParameters);
+                    }
+
+                    param = copy;
+                }
             }
             else if (SkipItemCount > 0)
             {
                 LogSkipWithoutPaging();
             }
+
+            commandParameters = param;
 
             if (TotalCountQuery != null)
             {
@@ -1116,6 +1187,9 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
 
                 using (var reader = await _connection.ExecuteReaderAsync(command).ConfigureAwait(false))
                 {
+                    // Kept for the finally block, which closes the last page's reader and then
+                    // runs the Output / InputOutput parameter write-back.
+                    dataReader = reader;
                     var parseRow = CreateRowParser(reader);
 
                     while (await reader.ReadAsync(token).ConfigureAwait(false))
@@ -1202,6 +1276,20 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
         }
         finally
         {
+            if (dataReader is not null)
+            {
+                // Providers populate Output / InputOutput parameters only once the reader is
+                // closed, and Dapper's ExecuteReaderAsync never raises OnCompleted itself (unlike
+                // ExecuteScalarAsync), so close the reader and then run the write-back here.
+                // Skipped when the command never ran: there is nothing to write back.
+#if NET5_0_OR_GREATER
+                await dataReader.DisposeAsync().ConfigureAwait(false);
+#else
+                dataReader.Dispose();
+#endif
+                (commandParameters as SqlMapper.IParameterCallbacks)?.OnCompleted();
+            }
+
             if (_ownsConnection)
             {
 #if NET5_0_OR_GREATER
@@ -1220,6 +1308,9 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
                 await Task.CompletedTask.ConfigureAwait(false);
 #endif
             }
+
+            // Freeze the clock so a report requested after the extract does not count idle time.
+            _stopwatch.Stop();
         }
     }
 
@@ -1269,13 +1360,27 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
 
     private Task<int> ExecuteDefaultTotalCountQueryAsync(CancellationToken token)
     {
+        if (CommandType != CommandType.Text)
+        {
+            throw new InvalidOperationException
+            (
+                $"The default total-count query wraps the command text as a subquery, which cannot be done " +
+                $"for CommandType.{CommandType}. Assign TotalCountQuery to a query that returns the count."
+            );
+        }
+
         var sanitized = SanitizeCommandTextForCount(_commandText);
-        var countSql = $"SELECT COUNT(*) FROM ({sanitized}) AS _count";
+        var countSql = $"SELECT COUNT(*) FROM ({sanitized}) _count";
         var param = Parameters ?? _dynamicParameters;
+        // S2077: the formatted part is the caller's own extractor command text, wrapped as a
+        // subquery; the wrapper adds no value interpolation and the caller's parameters are
+        // passed through to the command unchanged. Sonar reports the command, not the string.
+#pragma warning disable S2077
         return _connection.ExecuteScalarAsync<int>
         (
             new CommandDefinition(countSql, param, _transaction, CommandTimeoutSeconds, cancellationToken: token)
         );
+#pragma warning restore S2077
     }
 
 
@@ -1446,7 +1551,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             {
                 _logger.LogDebug
                 (
-                    "Parameter @{Name} = {Value}",
+                    "Parameter {Name} = {Value}",
                     kvp.Key,
                     kvp.Value
                 );
