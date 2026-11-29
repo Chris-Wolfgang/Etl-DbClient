@@ -103,6 +103,31 @@ public class EtlParameterSetDirectTests
 
 
     [Fact]
+    public void OnCompleted_when_the_set_is_bound_again_writes_back_only_the_latest_command()
+    {
+        // The set is bound to the data query and then to the count query. The first command's
+        // write-back pair must be dropped on the second binding: here its stale value cannot
+        // convert to int, so replaying it would throw instead of applying the second value.
+        var described = new EtlParameter<int> { Value = 0, Direction = ParameterDirection.InputOutput };
+        var source = new Dictionary<string, object> { ["@count"] = described };
+        var sut = new EtlParameterSet(source);
+
+        using var first = new FakeDbCommand();
+        sut.AddParameters(first, null!);
+        Param(first, 0).Value = "not-a-number";
+
+        using var second = new FakeDbCommand();
+        sut.AddParameters(second, null!);
+        Param(second, 0).Value = 42;
+
+        sut.OnCompleted();
+
+        Assert.Equal(42, described.Value);
+    }
+
+
+
+    [Fact]
     public void An_input_parameter_is_not_registered_for_write_back()
     {
         var described = new EtlParameter<int> { Value = 7 };
