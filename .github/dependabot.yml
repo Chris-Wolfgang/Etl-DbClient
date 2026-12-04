@@ -41,6 +41,12 @@ updates:
       #   is fine. Moves together with the image pin in CockroachDbFixture.
       - dependency-name: "Npgsql"
         update-types: ["version-update:semver-major"]
+      #   Microsoft.Data.SqlClient 8.x ships implementations only for net462 and net10.0; its
+      #   netstandard2.0 lib is a stub, so on net8.0/net9.0 every connection throws
+      #   PlatformNotSupportedException (Etl-DbClient #719, run 47399694516). Stay on 7.x until
+      #   net8/net9 support for SQL Server is decided.
+      - dependency-name: "Microsoft.Data.SqlClient"
+        update-types: ["version-update:semver-major"]
 
   # Keep third-party GitHub Actions pinned in workflows up to date.
   - package-ecosystem: "github-actions"
