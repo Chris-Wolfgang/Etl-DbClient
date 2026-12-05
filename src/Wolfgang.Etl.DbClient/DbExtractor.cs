@@ -426,6 +426,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     /// </summary>
     private void RenewOwnedConnectionIfUsed()
     {
+        // Stryker disable once Statement,Block : a caller-supplied connection has no factory or connection string, so the renewal below never runs and the flag it sets is only read on the owned path
         if (!_ownsConnection)
         {
             return;
