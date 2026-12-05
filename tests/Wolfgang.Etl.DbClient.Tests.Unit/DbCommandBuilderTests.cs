@@ -348,4 +348,41 @@ public class DbCommandBuilderTests
             ex.Message
         );
     }
+
+
+
+    // ------------------------------------------------------------------
+    // BuildMetadata, bypassing the per-type cache
+    //
+    // BuildSelect<T>() / BuildUpdate<T>() read a process-wide cache, so once any
+    // test has built a type's SQL the builders never run again for it in that
+    // process. These tests call BuildMetadata directly so every run rebuilds the
+    // SQL and the exact text is checked.
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void BuildMetadata_when_all_properties_are_NotMapped_SelectSql_is_select_star()
+    {
+        var metadata = DbCommandBuilder.BuildMetadata(typeof(AllNotMappedRecord));
+
+        Assert.Equal
+        (
+            "SELECT * FROM AllNotMapped",
+            metadata.SelectSql
+        );
+    }
+
+
+
+    [Fact]
+    public void BuildMetadata_with_composite_key_UpdateSql_joins_the_keys_with_AND()
+    {
+        var metadata = DbCommandBuilder.BuildMetadata(typeof(CompositeKeyRecord));
+
+        Assert.Equal
+        (
+            "UPDATE Orders SET quantity = @Quantity WHERE order_id = @OrderId AND line_number = @LineNumber",
+            metadata.UpdateSql
+        );
+    }
 }

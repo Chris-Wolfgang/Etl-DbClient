@@ -24,6 +24,7 @@ internal static class CommandTimeoutConverter
 
         var seconds = Math.Ceiling(timeout.Value.TotalSeconds);
 
+        // Stryker disable once Equality,Conditional : at exactly int.MaxValue both branches return int.MaxValue, and on net9.0+ (the Stryker target) a double-to-int cast saturates, so dropping the clamp is not observable there; the net8.0/.NET Framework test runs cover the clamp
         return seconds >= int.MaxValue
             ? int.MaxValue
             : (int)seconds;
