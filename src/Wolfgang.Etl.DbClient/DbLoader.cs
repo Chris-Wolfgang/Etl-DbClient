@@ -346,6 +346,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     /// </summary>
     private void RenewOwnedConnectionIfUsed()
     {
+        // Stryker disable once Statement,Block : a caller-supplied connection has no factory or connection string, so the renewal below never runs and the flag it sets is only read on the owned path
         if (!_ownsConnection)
         {
             return;
@@ -1041,6 +1042,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         {
             yield return item;
         }
+        // Stryker disable once Statement : awaiting a completed task is a no-op that only keeps the iterator async
         await Task.CompletedTask.ConfigureAwait(false);
     }
 

@@ -4,6 +4,7 @@ using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -117,6 +118,65 @@ public class DbLoaderTransactionAndKeywordSurvivorTests
             new[] { "1|Name1|valuesx", "2|Name2|valuesx", "3|Name3|valuesx" },
             await ReadAsync(connection, "SELECT id, name, note FROM row ORDER BY id")
         );
+    }
+
+
+
+    [Fact]
+    public async Task LoadAsync_when_BatchCommitSize_is_set_and_MaximumItemCount_stops_early_disposes_the_source()
+    {
+        using var connection = TestDb.CreateConnection();
+        await CreateRowTableAsync(connection);
+
+        var loader = new DbLoader<Row>
+        (
+            connection,
+            InsertRowSql,
+            new DbLoaderOptions { BatchCommitSize = 2, MaximumItemCount = 2 }
+        );
+        var source = new DisposalTrackingSource(Rows(5));
+
+        await loader.LoadAsync(source);
+
+        Assert.Equal(2L, await CountRowsAsync(connection));
+        Assert.True(source.Disposed);
+    }
+
+
+
+    /// <summary>
+    /// A source whose enumerator records when it is disposed. The loader stops at
+    /// <c>MaximumItemCount</c> before the source ends, so only an explicit
+    /// <see cref="IAsyncDisposable.DisposeAsync"/> call sets <see cref="Disposed"/>.
+    /// </summary>
+    private sealed class DisposalTrackingSource(IEnumerable<Row> rows) : IAsyncEnumerable<Row>, IAsyncEnumerator<Row>
+    {
+        private readonly IEnumerator<Row> _rows = rows.GetEnumerator();
+
+
+
+        public bool Disposed { get; private set; }
+
+
+
+        public Row Current => _rows.Current;
+
+
+
+        public IAsyncEnumerator<Row> GetAsyncEnumerator(CancellationToken cancellationToken = default) => this;
+
+
+
+        public ValueTask<bool> MoveNextAsync() => new(_rows.MoveNext());
+
+
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            _rows.Dispose();
+            return default;
+        }
     }
 
 
