@@ -812,6 +812,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
 
         if (!needsOpen)
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             return await query(cancellationToken).ConfigureAwait(false);
         }
 
@@ -819,8 +820,10 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
         {
             // Opened inside the try so a failed open still disposes the connection this
             // extractor created.
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             return await query(cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -828,6 +831,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             if (_ownsConnection)
             {
 #if NET5_0_OR_GREATER
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await _connection.DisposeAsync().ConfigureAwait(false);
 #else
                 _connection.Dispose();
@@ -836,6 +840,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             else
             {
 #if NET5_0_OR_GREATER
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await _connection.CloseAsync().ConfigureAwait(false);
 #else
                 _connection.Close();
