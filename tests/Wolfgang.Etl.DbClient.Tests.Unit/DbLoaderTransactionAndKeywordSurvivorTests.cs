@@ -159,7 +159,7 @@ public class DbLoaderTransactionAndKeywordSurvivorTests
 
 
 
-        public Row Current => _rows.Current;
+        public Row Current => _rows.Current!;
 
 
 
