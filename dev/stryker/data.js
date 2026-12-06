@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795933606542,
+  "lastUpdate": 1796538278231,
   "repoUrl": "https://github.com/Chris-Wolfgang/Etl-DbClient",
   "entries": {
     "Mutation score": [
@@ -215,6 +215,33 @@ window.BENCHMARK_DATA = {
           {
             "name": "Mutation score (tests/Wolfgang.Etl.DbClient.Tests.Unit)",
             "value": 89.29,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "d0eb605483ec461f7985146e0f9621ad9dab7ebc",
+          "message": "test: mark DisposalTrackingSource.Current non-null (InspectCode alert 332) (#728)\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-06T02:52:27Z",
+          "url": "https://github.com/Chris-Wolfgang/Etl-DbClient/commit/d0eb605483ec461f7985146e0f9621ad9dab7ebc"
+        },
+        "date": 1796538271091,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Mutation score (tests/Wolfgang.Etl.DbClient.Tests.Unit)",
+            "value": 91.68,
             "unit": "%"
           }
         ]
