@@ -867,21 +867,25 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             // connection this loader created.
             if ((_ownsConnection || ManageConnection) && _connection.State != ConnectionState.Open)
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await _connection.OpenAsync(token).ConfigureAwait(false);
                 openedHere = true;
             }
 
             if (ValidateSchemaOnStart)
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await DbSchemaValidator.ValidateAsync<TRecord>(_connection, _callerTransaction, token).ConfigureAwait(false);
             }
 
             if (_ownsTransaction)
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await LoadWithAutoTransactionAsync(items, token).ConfigureAwait(false);
             }
             else
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await LoadWithCallerTransactionAsync(items, token).ConfigureAwait(false);
             }
 
@@ -892,6 +896,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             // Freeze the clock so a later report does not count idle time.
             _stopwatch.Stop();
 
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await ReleaseConnectionAsync(openedHere).ConfigureAwait(false);
         }
     }
@@ -905,6 +910,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         if (_ownsConnection)
         {
 #if NET5_0_OR_GREATER
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await _connection.DisposeAsync().ConfigureAwait(false);
 #else
             _connection.Dispose();
@@ -913,6 +919,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         else if (openedHere)
         {
 #if NET5_0_OR_GREATER
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await _connection.CloseAsync().ConfigureAwait(false);
 #else
             _connection.Close();
@@ -938,11 +945,13 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             // Single-transaction path: BatchCommitSize == 0 (commit only at
             // end) OR BatchSize > 1 (per-execute batching uses its own
             // commit boundary, not subdivided here).
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await LoadWithAutoTransactionSingleAsync(items, token).ConfigureAwait(false);
             return;
         }
 
         // Chunked-commit path: BatchCommitSize > 0 AND BatchSize == 1.
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         await LoadWithAutoTransactionChunkedAsync(items, token).ConfigureAwait(false);
     }
 
@@ -950,20 +959,25 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
     private async Task LoadWithAutoTransactionSingleAsync(IAsyncEnumerable<TRecord> items, CancellationToken token)
     {
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         var transaction = await BeginAutoTransactionAsync(token).ConfigureAwait(false);
 
         try
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await ExecuteItemsAsync(items, transaction, token).ConfigureAwait(false);
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await CommitAutoTransactionAsync(transaction, token).ConfigureAwait(false);
         }
         catch
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await RollbackAutoTransactionAsync(transaction, token).ConfigureAwait(false);
             throw;
         }
         finally
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await DisposeTransactionAsync(transaction).ConfigureAwait(false);
         }
     }
@@ -997,11 +1011,13 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
                     break;
                 }
 
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await LoadWithAutoTransactionSingleAsync(AsAsyncEnumerable(chunk), token).ConfigureAwait(false);
             }
         }
         finally
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await enumerator.DisposeAsync().ConfigureAwait(false);
         }
     }
@@ -1042,7 +1058,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         {
             yield return item;
         }
-        // Stryker disable once Statement : awaiting a completed task is a no-op that only keeps the iterator async
+        // Stryker disable once Statement,Boolean : awaiting a completed task is a no-op that only keeps the iterator async, and ConfigureAwait(true) only changes the context the continuation resumes on
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
@@ -1078,6 +1094,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
             if (buffer.Count >= _insertBatchSize)
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await FlushMultiRowInsertAsync(plan, buffer, transaction, token).ConfigureAwait(false);
                 buffer.Clear();
             }
@@ -1085,6 +1102,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
         if (buffer.Count > 0)
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await FlushMultiRowInsertAsync(plan, buffer, transaction, token).ConfigureAwait(false);
         }
     }
@@ -1147,6 +1165,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             sb.Append(template, cursor, template.Length - cursor);
         }
 
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         await _connection.ExecuteAsync
         (
             new CommandDefinition(sb.ToString(), dp, transaction, CommandTimeoutSeconds, CommandType.Text, cancellationToken: token)
@@ -1807,6 +1826,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     {
         try
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await _connection.ExecuteAsync
             (
                 new CommandDefinition
@@ -1922,12 +1942,14 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
             if (batch.Count >= _batchSize)
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await FlushBatchAsync(batch, binder, transaction, token).ConfigureAwait(false);
             }
         }
 
         if (batch.Count > 0)
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await FlushBatchAsync(batch, binder, transaction, token).ConfigureAwait(false);
         }
     }
@@ -1944,6 +1966,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     {
         if (!IsDryRun)
         {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await _connection.ExecuteAsync
             (
                 new CommandDefinition
@@ -1986,6 +2009,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     private async Task<DbTransaction> BeginAutoTransactionAsync(CancellationToken token)
     {
 #if NET5_0_OR_GREATER
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         var transaction = await _connection.BeginTransactionAsync(token).ConfigureAwait(false);
 #else
         _ = token; // Suppress unused parameter warning — token is used in the #if branch above
@@ -2001,6 +2025,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     private async Task CommitAutoTransactionAsync(DbTransaction transaction, CancellationToken token)
     {
 #if NET5_0_OR_GREATER
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         await transaction.CommitAsync(token).ConfigureAwait(false);
 #else
         _ = token; // Suppress unused parameter warning — token is used in the #if branch above
@@ -2024,6 +2049,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         try
         {
 #if NET5_0_OR_GREATER
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await transaction.RollbackAsync(token).ConfigureAwait(false);
 #else
             _ = token; // Suppress unused parameter warning — token is used in the #if branch above
