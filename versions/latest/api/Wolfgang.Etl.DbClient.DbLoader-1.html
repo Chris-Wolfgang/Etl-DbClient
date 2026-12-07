@@ -16,17 +16,23 @@
       <meta name="docfx:rel" content="../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/Etl-DbClient/new/v0.13.0/apiSpec/new?filename=Wolfgang_Etl_DbClient_DbLoader_1.md&amp;value=---%0Auid%3A%20Wolfgang.Etl.DbClient.DbLoader%601%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="docfx:docurl" content="https://github.com/Chris-Wolfgang/Etl-DbClient/new/v0.14.0/apiSpec/new?filename=Wolfgang_Etl_DbClient_DbLoader_1.md&amp;value=---%0Auid%3A%20Wolfgang.Etl.DbClient.DbLoader%601%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
       <meta name="loc:tocFilter" content="Filter by title">
       <meta name="loc:nextArticle" content="Next">
       <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
       <meta name="loc:themeLight" content="Light">
       <meta name="loc:themeDark" content="Dark">
       <meta name="loc:themeAuto" content="Auto">
       <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
       <meta name="loc:copy" content="Copy">
       <meta name="loc:downloadPdf" content="Download PDF">
 
@@ -75,7 +81,8 @@
 
 
   <h1 id="Wolfgang_Etl_DbClient_DbLoader_1" data-uid="Wolfgang.Etl.DbClient.DbLoader`1" class="text-break">
-Class DbLoader&lt;TRecord&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L54"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">Class DbLoader&lt;TRecord&gt;</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L54"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -267,11 +274,11 @@ set <a class="xref" href="Wolfgang.Etl.DbClient.DbLoaderOptions.html#Wolfgang_Et
 </h2>
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_System_Data_Common_DbConnection_System_String_System_Data_Common_DbTransaction_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_DbClient_DbLoader__0___" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor(System.Data.Common.DbConnection,System.String,System.Data.Common.DbTransaction,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.DbClient.DbLoader{`0}})">
-  DbLoader(DbConnection, string, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L104"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DbLoader(DbConnection, string, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L104"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html">DbLoader&lt;TRecord&gt;</a> with a custom SQL command.</p>
@@ -317,11 +324,11 @@ its own transaction (commit on success, rollback on failure).</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_System_Data_Common_DbConnection_System_String_Wolfgang_Etl_DbClient_DbLoaderOptions_System_Data_Common_DbTransaction_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_DbClient_DbLoader__0___" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor(System.Data.Common.DbConnection,System.String,Wolfgang.Etl.DbClient.DbLoaderOptions,System.Data.Common.DbTransaction,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.DbClient.DbLoader{`0}})">
-  DbLoader(DbConnection, string, DbLoaderOptions?, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L198"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DbLoader(DbConnection, string, DbLoaderOptions?, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L198"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html">DbLoader&lt;TRecord&gt;</a> class configured from an
@@ -364,11 +371,11 @@ options record.</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_System_Data_Common_DbConnection_Wolfgang_Etl_DbClient_WriteMode_System_Data_Common_DbTransaction_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_DbClient_DbLoader__0___" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor(System.Data.Common.DbConnection,Wolfgang.Etl.DbClient.WriteMode,System.Data.Common.DbTransaction,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.DbClient.DbLoader{`0}})">
-  DbLoader(DbConnection, WriteMode, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L136"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DbLoader(DbConnection, WriteMode, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L136"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html">DbLoader&lt;TRecord&gt;</a> that auto-generates
@@ -421,11 +428,11 @@ properties exist.</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_System_Data_Common_DbConnection_Wolfgang_Etl_DbClient_WriteMode_Wolfgang_Etl_DbClient_DbLoaderOptions_System_Data_Common_DbTransaction_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_DbClient_DbLoader__0___" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor(System.Data.Common.DbConnection,Wolfgang.Etl.DbClient.WriteMode,Wolfgang.Etl.DbClient.DbLoaderOptions,System.Data.Common.DbTransaction,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.DbClient.DbLoader{`0}})">
-  DbLoader(DbConnection, WriteMode, DbLoaderOptions?, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L233"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DbLoader(DbConnection, WriteMode, DbLoaderOptions?, DbTransaction?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L233"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html">DbLoader&lt;TRecord&gt;</a> class configured from an
@@ -468,11 +475,11 @@ options record.</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_System_Data_Common_DbProviderFactory_System_String_System_String_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_DbClient_DbLoader__0___" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor(System.Data.Common.DbProviderFactory,System.String,System.String,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.DbClient.DbLoader{`0}})">
-  DbLoader(DbProviderFactory, string, string, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L171"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DbLoader(DbProviderFactory, string, string, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L171"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html">DbLoader&lt;TRecord&gt;</a> that owns the
@@ -526,11 +533,11 @@ public DbLoader(DbProviderFactory factory, string connectionString, string comma
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1__ctor_System_Data_Common_DbProviderFactory_System_String_System_String_Wolfgang_Etl_DbClient_DbLoaderOptions_Microsoft_Extensions_Logging_ILogger_Wolfgang_Etl_DbClient_DbLoader__0___" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.#ctor(System.Data.Common.DbProviderFactory,System.String,System.String,Wolfgang.Etl.DbClient.DbLoaderOptions,Microsoft.Extensions.Logging.ILogger{Wolfgang.Etl.DbClient.DbLoader{`0}})">
-  DbLoader(DbProviderFactory, string, string, DbLoaderOptions?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L270"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">DbLoader(DbProviderFactory, string, string, DbLoaderOptions?, ILogger&lt;DbLoader&lt;TRecord&gt;&gt;?)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L270"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html">DbLoader&lt;TRecord&gt;</a> class configured from an
@@ -577,11 +584,11 @@ options record.</p>
 </h2>
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_BatchCommitSize_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.BatchCommitSize*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_BatchCommitSize_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.BatchCommitSize*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_BatchCommitSize" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.BatchCommitSize">
-  BatchCommitSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L745"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">BatchCommitSize</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L746"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Commit the auto-managed transaction every N source items read - items consumed by
@@ -636,11 +643,11 @@ pressure on the database.
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_BatchSize_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.BatchSize*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_BatchSize_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.BatchSize*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_BatchSize" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.BatchSize">
-  BatchSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L790"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">BatchSize</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L791"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Number of records sent per <code>ExecuteAsync</code> call. Defaults to <code>1</code>
@@ -688,11 +695,11 @@ count would exceed <code>MaximumItemCount</code>.
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CommandText_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandText*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CommandText_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandText*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_CommandText" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandText">
-  CommandText
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L402"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">CommandText</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L403"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The SQL command text being executed per record.</p>
@@ -720,11 +727,11 @@ count would exceed <code>MaximumItemCount</code>.
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CommandTimeout_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandTimeout*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CommandTimeout_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandTimeout*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_CommandTimeout" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandTimeout">
-  CommandTimeout
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L420"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">CommandTimeout</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L421"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>How long each <code>ExecuteAsync</code> call may run before timing out.
@@ -766,11 +773,11 @@ full timeout independently.</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CommandType_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandType*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CommandType_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandType*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_CommandType" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CommandType">
-  CommandType
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L456"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">CommandType</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L457"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>How <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html#Wolfgang_Etl_DbClient_DbLoader_1_CommandText">CommandText</a> is interpreted by the ADO.NET provider.
@@ -802,11 +809,11 @@ is &gt; 1); <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html#Wolfgang
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CurrentErrorCount_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CurrentErrorCount*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CurrentErrorCount_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CurrentErrorCount*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_CurrentErrorCount" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CurrentErrorCount">
-  CurrentErrorCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L700"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">CurrentErrorCount</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L701"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Number of rows that have failed to load so far (incremented for every
@@ -836,11 +843,11 @@ at the start of each <code>LoadAsync</code> call.</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_ErrorHandling_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ErrorHandling*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_ErrorHandling_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ErrorHandling*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_ErrorHandling" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ErrorHandling">
-  ErrorHandling
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L646"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ErrorHandling</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L647"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>How the loader reacts when a single row's <code>ExecuteAsync</code> throws.
@@ -879,11 +886,11 @@ greater than <code>1</code>. See <a class="xref" href="Wolfgang.Etl.DbClient.Row
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_InsertBatchSize_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.InsertBatchSize*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_InsertBatchSize_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.InsertBatchSize*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_InsertBatchSize" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.InsertBatchSize">
-  InsertBatchSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L568"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">InsertBatchSize</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L569"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When greater than <code>1</code>, the loader replaces N per-row
@@ -951,11 +958,11 @@ command text without one still throws); only the execute is skipped.
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_IsDryRun_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.IsDryRun*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_IsDryRun_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.IsDryRun*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_IsDryRun" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.IsDryRun">
-  IsDryRun
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L621"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">IsDryRun</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L622"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, the loader runs the full pipeline —
@@ -1006,11 +1013,11 @@ deprecated and will be removed in a later release.
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_ManageConnection_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ManageConnection*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_ManageConnection_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ManageConnection*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_ManageConnection" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ManageConnection">
-  ManageConnection
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L489"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ManageConnection</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L490"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, the loader opens the connection before the
@@ -1057,11 +1064,11 @@ left open — the loader only closes connections it itself opened.
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_MaxErrorCount_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.MaxErrorCount*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_MaxErrorCount_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.MaxErrorCount*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_MaxErrorCount" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.MaxErrorCount">
-  MaxErrorCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L670"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">MaxErrorCount</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L671"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Row-failure count at which the loader aborts the load with an
@@ -1104,11 +1111,11 @@ is reported via <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html#Wolf
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_ValidateSchemaOnStart_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ValidateSchemaOnStart*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_ValidateSchemaOnStart_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ValidateSchemaOnStart*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_ValidateSchemaOnStart" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.ValidateSchemaOnStart">
-  ValidateSchemaOnStart
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L519"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">ValidateSchemaOnStart</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L520"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, the loader calls
@@ -1156,11 +1163,11 @@ Refs <a href="https://github.com/Chris-Wolfgang/Etl-DbClient/issues/20">#20</a>.
 </h2>
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CreateProgressReport_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CreateProgressReport*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_CreateProgressReport_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CreateProgressReport*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_CreateProgressReport" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.CreateProgressReport">
-  CreateProgressReport()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L813"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">CreateProgressReport()</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L814"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a progress report of type TProgress. This gives the derived class the opportunity to
@@ -1190,11 +1197,11 @@ implement a custom progress report that is specific to the loading process.</p>
 
 
 
-  <a id="Wolfgang_Etl_DbClient_DbLoader_1_LoadWorkerAsync_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.LoadWorkerAsync*"></a>
+  <a id="Wolfgang_Etl_DbClient_DbLoader_1_LoadWorkerAsync_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.LoadWorkerAsync*" data-overload></a>
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_LoadWorkerAsync_System_Collections_Generic_IAsyncEnumerable__0__System_Threading_CancellationToken_" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.LoadWorkerAsync(System.Collections.Generic.IAsyncEnumerable{`0},System.Threading.CancellationToken)">
-  LoadWorkerAsync(IAsyncEnumerable&lt;TRecord&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L840"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">LoadWorkerAsync(IAsyncEnumerable&lt;TRecord&gt;, CancellationToken)</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L841"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>This method is the core implementation of the loading logic and should be
@@ -1242,8 +1249,8 @@ overridden by derived classes.</p>
 
 
   <h3 id="Wolfgang_Etl_DbClient_DbLoader_1_RowFailed" data-uid="Wolfgang.Etl.DbClient.DbLoader`1.RowFailed">
-  RowFailed
-  <a class="header-action link-secondary" title="View source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L714"><i class="bi bi-code-slash"></i></a>
+    <span dir="auto">RowFailed</span>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L715"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Raised once per row that fails when <a class="xref" href="Wolfgang.Etl.DbClient.DbLoader-1.html#Wolfgang_Etl_DbClient_DbLoader_1_ErrorHandling">ErrorHandling</a> is
@@ -1282,7 +1289,7 @@ handler will slow the entire load.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.13.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L54" class="edit-link">Edit this page</a>
+          <a href="https://github.com/Chris-Wolfgang/Etl-DbClient/blob/v0.14.0/src/Wolfgang.Etl.DbClient/DbLoader.cs/#L54" class="edit-link">Edit this page</a>
         </div>
 
 
