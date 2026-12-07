@@ -59,11 +59,13 @@ internal static class ColumnAttributeTypeMapper
         if (lookup == null)
         {
             // No [Column] attributes anywhere → let Dapper's built-in name matcher handle it.
+            // Stryker disable once Boolean : Register discards the Lazy<bool> value, so the result only marks the type as registered
             return true;
         }
 
         var columnMap = new CustomPropertyTypeMap(type, (t, columnName) => ResolveColumn(t, columnName, lookup)!);
         SqlMapper.SetTypeMap(type, columnMap);
+        // Stryker disable once Boolean : Register discards the Lazy<bool> value, so the result only marks the type as registered
         return true;
     }
 
@@ -90,6 +92,7 @@ internal static class ColumnAttributeTypeMapper
     )
     {
         var props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        // Stryker disable once Arithmetic : the capacity is only a pre-size hint; any non-negative value yields the same lookup
         var lookup = new Dictionary<string, PropertyInfo>(props.Length * 2, StringComparer.OrdinalIgnoreCase);
         hasColumnAttributes = false;
 
