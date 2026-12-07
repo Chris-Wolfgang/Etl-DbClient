@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795480664913,
+  "lastUpdate": 1796666888755,
   "repoUrl": "https://github.com/Chris-Wolfgang/Etl-DbClient",
   "entries": {
     "ExtractorBenchmarks (mysql)": [
@@ -794,6 +794,48 @@ window.BENCHMARK_DATA = {
             "value": 5264802.754185268,
             "unit": "ns",
             "range": "± 226386.23651917238"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com",
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8acafe5ddb05820f19122a3d98321394316a2c57",
+          "message": "Release v0.14.0 — net11.0 build, Skip-mode fail-fast, identity-only INSERT throws (#736)\n\n* release: v0.14.0\n\nMINOR bump from 0.13.0 under the 0.x policy (any v0.* repo gets 0.(m+1).0).\nThe release carries a breaking change (#705: an identity-only record's\ngenerated INSERT now throws), a new net11.0 build (#617) and a Skip-mode\nfail-fast fix for aborted transactions (#655). Assembled from the\nchangelog fragments, which this commit removes.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* ci: re-run checks with the no-changelog label\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T12:54:48-05:00",
+          "tree_id": "6714a40493783bd96bc6223beadd15830fc69390",
+          "url": "https://github.com/Chris-Wolfgang/Etl-DbClient/commit/8acafe5ddb05820f19122a3d98321394316a2c57"
+        },
+        "date": 1796666884673,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Wolfgang.Etl.DbClient.Benchmarks.ExtractorBenchmarks.ExtractAsync(RecordCount: 100)",
+            "value": 345393.889578683,
+            "unit": "ns",
+            "range": "± 5293.565340541217"
+          },
+          {
+            "name": "Wolfgang.Etl.DbClient.Benchmarks.ExtractorBenchmarks.ExtractAsync(RecordCount: 1000)",
+            "value": 1012410.931640625,
+            "unit": "ns",
+            "range": "± 8640.091084194135"
+          },
+          {
+            "name": "Wolfgang.Etl.DbClient.Benchmarks.ExtractorBenchmarks.ExtractAsync(RecordCount: 10000)",
+            "value": 6348093.951254401,
+            "unit": "ns",
+            "range": "± 310206.2780040697"
           }
         ]
       }
