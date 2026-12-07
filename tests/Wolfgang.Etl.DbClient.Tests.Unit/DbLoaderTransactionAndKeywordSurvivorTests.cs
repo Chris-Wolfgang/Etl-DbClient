@@ -151,7 +151,13 @@ public class DbLoaderTransactionAndKeywordSurvivorTests
     /// </summary>
     private sealed class DisposalTrackingSource(IEnumerable<Row> rows) : IAsyncEnumerable<Row>, IAsyncEnumerator<Row>
     {
-        private readonly IEnumerator<Row> _rows = rows.GetEnumerator();
+        // An array index, not IEnumerator<Row>.Current: InspectCode flagged Current both with and
+        // without a null-forgiving '!', so avoid the enumerator's annotation altogether.
+        private readonly Row[] _rows = rows.ToArray();
+
+
+
+        private int _index = -1;
 
 
 
@@ -159,7 +165,7 @@ public class DbLoaderTransactionAndKeywordSurvivorTests
 
 
 
-        public Row Current => _rows.Current!;
+        public Row Current => _rows[_index];
 
 
 
@@ -167,14 +173,13 @@ public class DbLoaderTransactionAndKeywordSurvivorTests
 
 
 
-        public ValueTask<bool> MoveNextAsync() => new(_rows.MoveNext());
+        public ValueTask<bool> MoveNextAsync() => new(++_index < _rows.Length);
 
 
 
         public ValueTask DisposeAsync()
         {
             Disposed = true;
-            _rows.Dispose();
             return default;
         }
     }
