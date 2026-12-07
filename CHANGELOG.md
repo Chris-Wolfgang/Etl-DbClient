@@ -19,6 +19,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+## [0.14.0] - 2026-12-07
+
+### Breaking changes
+
+- The auto-generated INSERT for a record whose only mapped columns are database-generated (an identity key alone) now throws the existing "no mapped columns for INSERT" `InvalidOperationException` instead of writing the identity column, which most engines reject without `IDENTITY_INSERT`. (#705)
+
+### Added
+
+- The package now ships a `net11.0` build, and the unit and integration tests run on .NET 11. (#617)
+
+### Fixed
+
+- In `RowErrorHandling.Skip` on net5.0 and later, a load whose transaction the database aborted after a failed row (SQLSTATE 25P02 on PostgreSQL and CockroachDB) now stops with an `InvalidOperationException` that points at `BatchCommitSize = 1`, instead of reporting every later row as failed and committing nothing. (#655)
+
+### Internal
+
+- Annotate equivalent Stryker mutants and let unit tests build command SQL without the per-type cache so mutation testing can check the exact SQL text. (#474)
+- Mark 36 equivalent `ConfigureAwait(false)` Boolean mutants so Stryker reports only mutants a test can kill. (#474)
+- Pin the multi-row INSERT path with a template shorter than eight characters, and mark 2 equivalent `DbLoader` mutants (an expression parameter name and the per-load execution-plan cache) so Stryker reports only mutants a test can kill. (#474)
+- Pin that a chunked load stopped by `MaximumItemCount` disposes the source enumerator, and mark three equivalent Stryker mutants. (#474)
+- Mark 3 equivalent `ColumnAttributeTypeMapper` mutants (a discarded registration result and a dictionary capacity hint) so Stryker reports only mutants a test can kill. (#474)
+- `PackageValidationBaselineVersion` advances to 0.13.0 now that the package is on the NuGet CDN, so the next release validates its API surface against what actually shipped. (#702)
+- Dependency refresh: built against `Dapper` 2.1.100; `Microsoft.Data.SqlClient` stays on 7.1.2, because 8.0.0 has no net8.0 or net9.0 implementation. No API or behaviour change. (#719)
+
 ## [0.13.0] - 2026-11-23
 
 > **Behaviour changes to check when upgrading.** None of these changes a public signature (no ApiCompat suppression is needed), but each alters what existing code observes:
@@ -527,7 +551,8 @@ _Code-review pass + integration-test surface._
 
 See git history.
 
-[Unreleased]: https://github.com/Chris-Wolfgang/Etl-DbClient/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Chris-Wolfgang/Etl-DbClient/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Chris-Wolfgang/Etl-DbClient/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Chris-Wolfgang/Etl-DbClient/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Chris-Wolfgang/Etl-DbClient/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Chris-Wolfgang/Etl-DbClient/compare/v0.10.0...v0.11.0
