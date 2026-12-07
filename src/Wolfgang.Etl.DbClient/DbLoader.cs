@@ -1442,6 +1442,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
     private static Func<TRecord, object?> CreatePropertyGetter(System.Reflection.PropertyInfo property)
     {
+        // Stryker disable once String : the parameter name is only a debugging label; the compiled getter behaves the same with any name
         var record = System.Linq.Expressions.Expression.Parameter(typeof(TRecord), "record");
         var body = System.Linq.Expressions.Expression.Convert
         (
@@ -1648,6 +1649,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         CancellationToken token
     )
     {
+        // Stryker disable once Assignment : LoadAsync resets the plan at the start of each load and nothing it reads changes during one, so building it again gives the same plan
         var plan = _executionPlan ??= CreateExecutionPlan();
         if (plan.MultiRowInsert != null)
         {
