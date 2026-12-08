@@ -85,7 +85,7 @@ internal static class DbCommandBuilder
 
 
 
-    private sealed class TypeMetadata
+    internal sealed class TypeMetadata
     {
         public TypeMetadata(string selectSql, Lazy<string> insertSql, Lazy<string> updateSql)
         {
@@ -122,7 +122,10 @@ internal static class DbCommandBuilder
     // more than it helps. The current shape — cache as a small nested type,
     // build logic at the outer class — keeps each concern visible.
 #pragma warning disable S3398
-    private static TypeMetadata BuildMetadata([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
+    // Internal (not private) so unit tests can build metadata without the process-wide
+    // TypeMetadataCache: a cached SQL string never re-runs the builders, so a mutation
+    // test cannot otherwise observe a change to the SQL they produce.
+    internal static TypeMetadata BuildMetadata([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
     {
         var table = GetTableName(type);
         var props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
@@ -210,6 +213,7 @@ internal static class DbCommandBuilder
         // Exclude database-generated columns ([DatabaseGenerated] Identity or Computed, key
         // or not) from INSERT; the database supplies them and rejects an explicit value.
         // Non-generated keys (e.g., composite keys) are included since they're user-assigned.
+        // Stryker disable once Equality,Conditional : filtering by an empty set returns the same columns, so the Count > 0 guard is only a shortcut with no observable effect
         List<ColumnMapping> insertColumns = generatedPropertyNames.Count > 0
             ? columns.Where(c => !generatedPropertyNames.Contains(c.PropertyName)).ToList()
             : columns;

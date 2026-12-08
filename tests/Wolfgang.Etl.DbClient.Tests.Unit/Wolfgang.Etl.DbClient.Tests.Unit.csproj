@@ -107,7 +107,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -116,7 +116,7 @@
 
   <!-- net5.0; net6.0; net7.0; net8.0; net9.0; net10.0; net11.0 (coverlet) -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net5.0' OR '$(TargetFramework)' == 'net6.0' OR '$(TargetFramework)' == 'net7.0' OR '$(TargetFramework)' == 'net8.0' OR '$(TargetFramework)' == 'net9.0' OR '$(TargetFramework)' == 'net10.0' OR '$(TargetFramework)' == 'net11.0'">
-    <PackageReference Include="coverlet.collector" Version="10.1.0">
+    <PackageReference Include="coverlet.collector" Version="10.1.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -133,9 +133,9 @@
          3.50.3 transitively — don't pin lib.e_sqlite3 directly, that
          package line never reached 3.50.x itself. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-    <PackageReference Include="Wolfgang.Etl.ErrorPolicies" Version="0.28.0" />
-    <PackageReference Include="Wolfgang.Etl.TestKit" Version="0.28.0" />
-    <PackageReference Include="Wolfgang.Etl.TestKit.Xunit" Version="0.28.0" />
+    <PackageReference Include="Wolfgang.Etl.ErrorPolicies" Version="0.29.0" />
+    <PackageReference Include="Wolfgang.Etl.TestKit" Version="0.29.0" />
+    <PackageReference Include="Wolfgang.Etl.TestKit.Xunit" Version="0.29.0" />
   </ItemGroup>
 
   <!-- Copy native SQLite DLL to output for .NET Framework (no RID-based probing) -->

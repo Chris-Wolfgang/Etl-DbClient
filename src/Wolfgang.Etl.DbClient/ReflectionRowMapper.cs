@@ -82,6 +82,7 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
 
     private static TRecord Materialize(DbDataReader reader, ConstructorInfo? constructor, PropertyInfo?[] setters)
     {
+        // Stryker disable once Conditional : constructor is the public parameterless constructor, which is exactly what Activator.CreateInstance(Type) invokes, so both branches build the same instance
         var instance = constructor != null
             ? constructor.Invoke(parameters: null)
             : Activator.CreateInstance(typeof(TRecord))!;
