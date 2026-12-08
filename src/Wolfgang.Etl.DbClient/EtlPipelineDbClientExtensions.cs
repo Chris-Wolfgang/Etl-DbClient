@@ -69,11 +69,13 @@ public static class EtlPipelineDbClientExtensions
             throw new ArgumentNullException(nameof(pipeline));
         }
 
+        // Stryker disable once Statement,Block : the DbExtractor/DbLoader constructor called below throws the same ArgumentNullException with the same parameter name, so removing this early guard is not observable
         if (connection is null)
         {
             throw new ArgumentNullException(nameof(connection));
         }
 
+        // Stryker disable once Statement,Block : the DbExtractor/DbLoader constructor called below throws the same ArgumentNullException with the same parameter name, so removing this early guard is not observable
         if (commandText is null)
         {
             throw new ArgumentNullException(nameof(commandText));
@@ -160,11 +162,13 @@ public static class EtlPipelineDbClientExtensions
             throw new ArgumentNullException(nameof(pipeline));
         }
 
+        // Stryker disable once Statement,Block : the DbExtractor/DbLoader constructor called below throws the same ArgumentNullException with the same parameter name, so removing this early guard is not observable
         if (connection is null)
         {
             throw new ArgumentNullException(nameof(connection));
         }
 
+        // Stryker disable once Statement,Block : the DbExtractor/DbLoader constructor called below throws the same ArgumentNullException with the same parameter name, so removing this early guard is not observable
         if (commandText is null)
         {
             throw new ArgumentNullException(nameof(commandText));
@@ -203,6 +207,7 @@ public static class EtlPipelineDbClientExtensions
             throw new ArgumentNullException(nameof(pipeline));
         }
 
+        // Stryker disable once Statement,Block : pipeline.To(loader) throws the same ArgumentNullException named "loader", so removing this early guard is not observable
         if (loader is null)
         {
             throw new ArgumentNullException(nameof(loader));

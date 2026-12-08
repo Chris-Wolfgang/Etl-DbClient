@@ -25,6 +25,27 @@
   <Suppression>
     <DiagnosticId>CP0006</DiagnosticId>
     <Target>M:Wolfgang.Etl.DbClient.IDbExtractorBuilder`1.MaximumItemCount(System.Int32)</Target>
+    <Left>lib/net11.0/Wolfgang.Etl.DbClient.dll</Left>
+    <Right>lib/net11.0/Wolfgang.Etl.DbClient.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:Wolfgang.Etl.DbClient.IDbExtractorBuilder`1.PageSize(System.Nullable{System.Int32})</Target>
+    <Left>lib/net11.0/Wolfgang.Etl.DbClient.dll</Left>
+    <Right>lib/net11.0/Wolfgang.Etl.DbClient.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:Wolfgang.Etl.DbClient.IDbExtractorBuilder`1.SkipItemCount(System.Int32)</Target>
+    <Left>lib/net11.0/Wolfgang.Etl.DbClient.dll</Left>
+    <Right>lib/net11.0/Wolfgang.Etl.DbClient.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:Wolfgang.Etl.DbClient.IDbExtractorBuilder`1.MaximumItemCount(System.Int32)</Target>
     <Left>lib/net462/Wolfgang.Etl.DbClient.dll</Left>
     <Right>lib/net462/Wolfgang.Etl.DbClient.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
