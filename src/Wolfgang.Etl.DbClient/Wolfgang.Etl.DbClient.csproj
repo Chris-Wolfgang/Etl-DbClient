@@ -25,7 +25,7 @@
                                   <Version>; set explicitly here so it's
                                   discoverable in a metadata dump.
          ===================================================================== -->
-    <Version>0.13.0</Version>
+    <Version>0.14.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>$([System.Text.RegularExpressions.Regex]::Replace("$(Version)", "[-+].*$", "")).0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
@@ -48,7 +48,7 @@
          once the version being released here is live on the flatcontainer CDN,
          never to the in-flight version (the pack step downloads the baseline). -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.13.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.14.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <!-- Trim / AOT analyzers (repository baseline item 18). TRecord carries
@@ -106,10 +106,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Dapper" Version="2.1.89" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageReference Include="Wolfgang.Etl.Abstractions" Version="0.28.0" />
+    <PackageReference Include="Wolfgang.Etl.Abstractions" Version="0.29.0" />
   </ItemGroup>
 
   <!-- Source generator: built alongside the runtime, packed into the same

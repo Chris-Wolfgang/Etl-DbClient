@@ -160,6 +160,7 @@ public static class DbSchemaValidator
         }
 
         ExtractMapping(typeof(TRecord), out var table, out var mappedColumns);
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         var openedHere = await EnsureOpenAsync(connection, cancellationToken).ConfigureAwait(false);
         try
         {
@@ -175,6 +176,7 @@ public static class DbSchemaValidator
             DbDataReader reader;
             try
             {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (DbException ex)
@@ -196,6 +198,7 @@ public static class DbSchemaValidator
             if (openedHere)
             {
 #if NET5_0_OR_GREATER
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 await connection.CloseAsync().ConfigureAwait(false);
 #else
                 connection.Close();
@@ -262,6 +265,7 @@ public static class DbSchemaValidator
         {
             return false;
         }
+        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
         await connection.OpenAsync(ct).ConfigureAwait(false);
         return true;
     }
