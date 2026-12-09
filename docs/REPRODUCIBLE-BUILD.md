@@ -84,11 +84,11 @@ curl -sSL -o reproducible-build-manifest.json \
 ## Toolchain versions for verification
 
 `global.json` at the repository root pins the .NET SDK to the `10.0`
-line (`"version": "10.0.100"`, `"rollForward": "latestFeature"`), so
-`dotnet` picks the newest installed 10.0 SDK and refuses to build with an
-older or a newer major one. The release build installs the latest `10.0.x`
+line (`"version": "11.0.100"`, `"rollForward": "latestFeature"`), so
+`dotnet` picks the newest installed 11.0 SDK and refuses to build with an
+older or a newer major one. The release build installs the latest `11.0.x`
 patch through `actions/setup-dotnet` in `release.yaml` at build time, so
-for a rebuild to match, install a 10.0 SDK and confirm `dotnet --version`
+for a rebuild to match, install an 11.0 SDK and confirm `dotnet --version`
 run from the cloned tag reports it (read `global.json` at the tag you
 verify: a later release may move the pin). Other tools used in the
 verification recipe below:
