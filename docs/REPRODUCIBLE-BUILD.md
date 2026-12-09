@@ -83,7 +83,7 @@ curl -sSL -o reproducible-build-manifest.json \
 
 ## Toolchain versions for verification
 
-`global.json` at the repository root pins the .NET SDK to the `10.0`
+`global.json` at the repository root pins the .NET SDK to the `11.0`
 line (`"version": "11.0.100"`, `"rollForward": "latestFeature"`), so
 `dotnet` picks the newest installed 11.0 SDK and refuses to build with an
 older or a newer major one. The release build installs the latest `11.0.x`
