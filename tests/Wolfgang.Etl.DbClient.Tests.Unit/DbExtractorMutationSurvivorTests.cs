@@ -90,6 +90,33 @@ public class DbExtractorMutationSurvivorTests
 
 
 
+    [Fact]
+    public async Task A_list_parameter_with_no_EtlParameter_or_DbParameter_values_expands_into_an_IN_list()
+    {
+        // Plain values go to Dapper's own dictionary binding, which expands a list into
+        // (@ids1, @ids2). The EtlParameterSet binder is only for EtlParameter / DbParameter values
+        // and would bind the array as a single value, which no provider accepts.
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var extractor = new DbExtractor<IdRow>
+        (
+            connection,
+            "SELECT Id FROM (SELECT 1 AS Id UNION ALL SELECT 2 UNION ALL SELECT 3) WHERE Id IN @ids ORDER BY Id",
+            new Dictionary<string, object> { ["ids"] = new[] { 1L, 3L } },
+            new DbExtractorOptions()
+        );
+
+        var ids = new List<long>();
+        await foreach (var row in extractor.ExtractAsync())
+        {
+            ids.Add(row.Id);
+        }
+
+        Assert.Equal(new[] { 1L, 3L }, ids);
+    }
+
+
+
     /// <summary>An in-memory SQLite connection that records every command created on it.</summary>
     [ExcludeFromCodeCoverage]
     private sealed class CapturingSqliteConnection : SqliteConnection
