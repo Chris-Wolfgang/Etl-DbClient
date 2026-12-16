@@ -51,6 +51,25 @@ public class ReflectionParameterBinderTests
 
 
 
+    // A property type Dapper has no parameter mapping for. Only the reflection binder accepts it,
+    // and only while its value is null, so the outcome tells which binder ran.
+    [ExcludeFromCodeCoverage]
+    public sealed record UriRecord
+    {
+        public long Id { get; init; }
+
+        public Uri? Link { get; init; }
+    }
+
+
+
+    private const string UriInsertSql = "INSERT INTO bind_uri (id, link) VALUES (@Id, @Link)";
+
+    // Dapper's wording when a member's type cannot be a parameter.
+    private const string DapperUnsupportedTypeMessage = "cannot be used as a parameter value";
+
+
+
     private static readonly BindRecord[] Records =
     [
         new() { Id = 1, Name = "sprocket", Shade = Shade.Red, Maybe = 7, Price = 1.99m, Flag = true },
@@ -99,6 +118,43 @@ public class ReflectionParameterBinderTests
 
         Assert.Equal(2, loader.CurrentItemCount);
         Assert.Equal(1, loader.CurrentErrorCount);
+    }
+
+
+
+    [Fact]
+    public async Task LoadAsync_when_ForceReflectionParameterBinder_is_true_binds_parameters_with_the_reflection_binder()
+    {
+        using var connection = await CreateUriTableAsync();
+        var loader = new DbLoader<UriRecord>(connection, UriInsertSql, new DbLoaderOptions())
+        {
+            ForceReflectionParameterBinder = true,
+        };
+
+        // The reflection binder looks up a parameter's type only from a non-null value, so a null
+        // Uri binds as DBNull.
+        await loader.LoadAsync(ToAsyncEnumerable([new UriRecord { Id = 1, Link = null }]));
+
+        Assert.Equal(1, loader.CurrentItemCount);
+    }
+
+
+
+    [Fact]
+    public async Task LoadAsync_when_ForceReflectionParameterBinder_is_false_binds_parameters_with_Dapper()
+    {
+        using var connection = await CreateUriTableAsync();
+        var loader = new DbLoader<UriRecord>(connection, UriInsertSql, new DbLoaderOptions());
+
+        // Dapper's emitted binder checks every bound property's declared type up front, and Uri is
+        // not a parameter type it knows, so the same null-valued record fails.
+        var ex = await Record.ExceptionAsync
+        (
+            async () => await loader.LoadAsync(ToAsyncEnumerable([new UriRecord { Id = 1, Link = null }]))
+        );
+
+        Assert.NotNull(ex);
+        Assert.Contains(DapperUnsupportedTypeMessage, ex!.ToString(), StringComparison.Ordinal);
     }
 
 
@@ -197,6 +253,18 @@ public class ReflectionParameterBinderTests
 
 
 
+    private static async Task<SqliteConnection> CreateUriTableAsync()
+    {
+        var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        using var create = connection.CreateCommand();
+        create.CommandText = "CREATE TABLE bind_uri (id INTEGER PRIMARY KEY, link TEXT)";
+        await create.ExecuteNonQueryAsync();
+        return connection;
+    }
+
+
+
     private static async Task<SqliteConnection> CreateTableAsync()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
@@ -206,6 +274,17 @@ public class ReflectionParameterBinderTests
             "CREATE TABLE bind (id INTEGER PRIMARY KEY, name TEXT, shade INTEGER, maybe INTEGER, price NUMERIC, flag INTEGER)";
         await create.ExecuteNonQueryAsync();
         return connection;
+    }
+
+
+
+    private static async IAsyncEnumerable<UriRecord> ToAsyncEnumerable(IEnumerable<UriRecord> source)
+    {
+        foreach (var record in source)
+        {
+            yield return record;
+            await Task.Yield();
+        }
     }
 
 
