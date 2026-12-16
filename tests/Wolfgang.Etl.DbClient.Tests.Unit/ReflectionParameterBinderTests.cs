@@ -141,6 +141,27 @@ public class ReflectionParameterBinderTests
 
 
     [Fact]
+    public async Task A_batched_load_with_ForceReflectionParameterBinder_binds_every_batch_with_the_reflection_binder()
+    {
+        using var connection = await CreateUriTableAsync();
+        var loader = new DbLoader<UriRecord>(connection, UriInsertSql, new DbLoaderOptions { BatchSize = 2 })
+        {
+            ForceReflectionParameterBinder = true,
+        };
+
+        // Same null Uri as above, sent through the BatchSize > 1 path: Dapper's own binder would
+        // reject the batch, so the load succeeds only when the reflection binder binds it.
+        await loader.LoadAsync
+        (
+            ToAsyncEnumerable([new UriRecord { Id = 1, Link = null }, new UriRecord { Id = 2, Link = null }])
+        );
+
+        Assert.Equal(2, loader.CurrentItemCount);
+    }
+
+
+
+    [Fact]
     public async Task LoadAsync_when_ForceReflectionParameterBinder_is_false_binds_parameters_with_Dapper()
     {
         using var connection = await CreateUriTableAsync();
