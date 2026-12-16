@@ -154,7 +154,7 @@ public class ReflectionParameterBinderTests
         );
 
         Assert.NotNull(ex);
-        Assert.Contains(DapperUnsupportedTypeMessage, ex!.ToString(), StringComparison.Ordinal);
+        Assert.Contains(DapperUnsupportedTypeMessage, ex.ToString(), StringComparison.Ordinal);
     }
 
 
