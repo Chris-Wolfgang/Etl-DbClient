@@ -387,7 +387,7 @@ public class ReflectionRowMapperTests
         );
 
         Assert.NotNull(ex);
-        Assert.DoesNotContain(ReflectionMapperNoConstructorMessage, ex!.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ReflectionMapperNoConstructorMessage, ex.Message, StringComparison.Ordinal);
     }
 
 
