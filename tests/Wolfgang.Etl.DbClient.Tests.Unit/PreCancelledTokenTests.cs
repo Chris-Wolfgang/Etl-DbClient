@@ -107,6 +107,35 @@ public class PreCancelledTokenTests
 
 
     [Fact]
+    public async Task LoadAsync_with_a_pre_cancelled_token_stops_before_logging_that_loading_started()
+    {
+        // The later cancellation checks also stop the load, so only the absence of the start
+        // message shows that the upfront guard ran first.
+        using var conn = Connection();
+        var logger = new SpyLogger<DbLoader<PersonRecord>>();
+
+        var sut = new DbLoader<PersonRecord>
+        (
+            conn,
+            "INSERT INTO People (first_name, last_name, age) VALUES (@FirstName, @LastName, @Age)",
+            options: null,
+            logger: logger
+        );
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>
+        (
+            () => sut.LoadAsync(new CountingSource().ItemsAsync(), cts.Token)
+        );
+
+        // Nothing else logs before the guard, so any entry means "Loading started" got out.
+        Assert.Empty(logger.Entries);
+    }
+
+
+    [Fact]
     public async Task LoadAsync_with_a_live_token_still_reads_everything()
     {
         // Guards against "fixing" cancellation by never reading at all.
