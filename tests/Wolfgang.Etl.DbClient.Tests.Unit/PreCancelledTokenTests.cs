@@ -130,11 +130,8 @@ public class PreCancelledTokenTests
             () => sut.LoadAsync(new CountingSource().ItemsAsync(), cts.Token)
         );
 
-        Assert.DoesNotContain
-        (
-            logger.Entries,
-            e => e.Message.Contains("Loading started", StringComparison.Ordinal)
-        );
+        // Nothing else logs before the guard, so any entry means "Loading started" got out.
+        Assert.Empty(logger.Entries);
     }
 
 
