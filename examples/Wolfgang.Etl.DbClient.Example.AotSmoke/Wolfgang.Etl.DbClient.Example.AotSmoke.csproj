@@ -52,7 +52,7 @@
     <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" PrivateAssets="all" />
     <!-- Microsoft.Data.Sqlite for a real DbConnection to hand to the
          extractor / loader — no external service needed. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- GHSA-2m69-gcr7-jv3q: see sister-csproj note in Example.AutoSql. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>

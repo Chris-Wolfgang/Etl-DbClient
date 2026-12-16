@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.console" Version="2.9.3">
       <PrivateAssets>all</PrivateAssets>
@@ -36,8 +36,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageReference Include="System.Linq.Async" Version="7.0.1" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <!-- Npgsql stays on the 9.x line: 10.x's connection bootstrap (LoadBackendTypes) is cut off by
@@ -45,7 +45,7 @@
          itself is fine on 10.x. Move together with the CockroachDB image pin in CockroachDbFixture. -->
     <PackageReference Include="Npgsql" Version="9.0.5" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- GHSA-2m69-gcr7-jv3q: see sister-csproj note in Example.AutoSql. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <!-- Explicit Testcontainers base — CockroachDbFixture uses the generic
@@ -77,7 +77,7 @@
          NU1902, errors here, so the transitive is pinned forward to the current
          10.x (netstandard2.0 / net8.0 / net10.0). Drop once SqlClient's own
          dependency moves past the advisory. Same pin in the Benchmarks project. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
