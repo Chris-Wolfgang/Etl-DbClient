@@ -1001,7 +1001,11 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             {
                 var chunkLimit = ChunkFillLimit();
                 var chunk = new List<TRecord>(chunkLimit);
-                while (chunk.Count < chunkLimit && await enumerator.MoveNextAsync().ConfigureAwait(false))
+                while (chunk.Count < chunkLimit && await enumerator.MoveNextAsync().ConfigureAwait
+                    (
+                        // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
+                        false
+                    ))
                 {
                     chunk.Add(enumerator.Current);
                 }
@@ -1073,7 +1077,11 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     )
     {
         var buffer = new List<TRecord>(_insertBatchSize);
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait(false))
+        await foreach (var item in items.WithCancellation(token).ConfigureAwait
+            (
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
+                false
+            ))
         {
             token.ThrowIfCancellationRequested();
 
@@ -1784,7 +1792,11 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         CancellationToken token
     )
     {
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait(false))
+        await foreach (var item in items.WithCancellation(token).ConfigureAwait
+            (
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
+                false
+            ))
         {
             token.ThrowIfCancellationRequested();
 
@@ -1801,7 +1813,11 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
                 continue;
             }
 
-            if (!IsDryRun && !await TryExecuteItemAsync(item, binder, transaction, token).ConfigureAwait(false))
+            if (!IsDryRun && !await TryExecuteItemAsync(item, binder, transaction, token).ConfigureAwait
+                (
+                    // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the if, so it hides no other mutant in the condition
+                    false
+                ))
             {
                 continue;
             }
@@ -1920,7 +1936,11 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     {
         var batch = new List<TRecord>(_batchSize);
 
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait(false))
+        await foreach (var item in items.WithCancellation(token).ConfigureAwait
+            (
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
+                false
+            ))
         {
             token.ThrowIfCancellationRequested();
 
