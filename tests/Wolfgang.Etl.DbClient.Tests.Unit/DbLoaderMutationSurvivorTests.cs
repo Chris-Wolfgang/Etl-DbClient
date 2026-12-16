@@ -212,6 +212,31 @@ public class DbLoaderMutationSurvivorTests
 
 
 
+    [Fact]
+    public async Task LoadAsync_when_BatchCommitSize_is_set_fills_the_first_chunk_with_the_skipped_rows_too()
+    {
+        using var connection = TestDb.CreateConnection();
+        await CreateRowTableAsync(connection);
+
+        var loader = new DbLoader<Row>
+        (
+            connection,
+            InsertRowSql,
+            new DbLoaderOptions { BatchCommitSize = 10, SkipItemCount = 2, MaximumItemCount = 3 }
+        );
+
+        // Rows 1-2 are skipped and rows 3-5 loaded. The fifth row repeats row 3's key. A first chunk
+        // sized for the 2 skipped plus the 3 allowed rows holds all five, so the failure rolls back
+        // every row; a chunk that left out the skipped rows would have committed row 3 on its own.
+        var rows = Rows(4).Concat([new Row { Id = 3, Name = "duplicate" }]);
+
+        await Assert.ThrowsAsync<SqliteException>(() => loader.LoadAsync(ToAsyncEnumerable(rows)));
+
+        Assert.Equal(0L, await CountRowsAsync(connection));
+    }
+
+
+
     private static IEnumerable<Row> Rows(int count) => Enumerable
         .Range(1, count)
         .Select(i => new Row { Id = i, Name = "Name" + i.ToString(CultureInfo.InvariantCulture) });
