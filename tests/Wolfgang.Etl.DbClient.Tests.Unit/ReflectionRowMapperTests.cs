@@ -356,9 +356,53 @@ public class ReflectionRowMapperTests
 
 
 
+    [Fact]
+    public async Task ExtractAsync_when_ForceReflectionRowMapper_is_true_maps_rows_with_the_reflection_mapper()
+    {
+        using var conn = TestDb.CreateConnection();
+        var extractor = new DbExtractor<NoMatchingConstructorRecord>(conn, "SELECT 1 AS Other", new DbExtractorOptions())
+        {
+            ForceReflectionRowMapper = true,
+        };
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>
+        (
+            async () => await extractor.ExtractAsync().ToListAsync()
+        );
+
+        Assert.Contains(ReflectionMapperNoConstructorMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public async Task ExtractAsync_when_ForceReflectionRowMapper_is_false_maps_rows_with_Dapper()
+    {
+        using var conn = TestDb.CreateConnection();
+        var extractor = new DbExtractor<NoMatchingConstructorRecord>(conn, "SELECT 1 AS Other", new DbExtractorOptions());
+
+        var ex = await Record.ExceptionAsync
+        (
+            async () => await extractor.ExtractAsync().ToListAsync()
+        );
+
+        Assert.NotNull(ex);
+        Assert.DoesNotContain(ReflectionMapperNoConstructorMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+
+
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+
+    // Only ReflectionRowMapper words its missing-constructor error this way; Dapper's own message differs,
+    // so the text tells which front-end mapped the rows.
+    private const string ReflectionMapperNoConstructorMessage =
+        "has no public parameterless constructor and no public constructor whose parameters all name a column";
+
+
+
 
     [ExcludeFromCodeCoverage]
     public sealed record KeyValuePairRecord(KeyValuePair<int, int> Pair);
