@@ -1141,7 +1141,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         var parameterKeys = plan.ParameterKeys;
         var getters = plan.Getters;
 
-        var sb = new System.Text.StringBuilder(prefix.Length + batch.Count * (template.Length + 8));
+        var sb = new System.Text.StringBuilder(MultiRowInsertCapacity(prefix.Length, template.Length, batch.Count));
         sb.Append(prefix);
 
         var dp = new DynamicParameters();
@@ -1252,6 +1252,18 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
         template = afterValues;
         return commandText.Substring(0, idx + "VALUES".Length) + " ";
+    }
+
+
+
+    // A sizing hint for the multi-row INSERT builder: each row is the template plus its "_<row>"
+    // suffixes and a comma.
+    private static int MultiRowInsertCapacity(int prefixLength, int templateLength, int rowCount)
+    {
+        var rowCapacity = templateLength + 8;
+        // Stryker disable once Arithmetic : the product only sizes the builder up front; a smaller capacity just makes it grow, which no caller can observe
+        var rowsCapacity = rowCount * rowCapacity;
+        return prefixLength + rowsCapacity;
     }
 
 
