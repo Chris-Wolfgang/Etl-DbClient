@@ -993,11 +993,14 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         // Stop pulling from the source once MaximumItemCount is reached (#536):
         // the inner per-row path stops writing at the cap, but nothing told this
         // loop, so it used to keep reading the source to exhaustion and commit an
-        // empty transaction per chunk.
+        // empty transaction per chunk. ChunkFillLimit() is 0 once the cap is
+        // reached, so the inner loop reads nothing and the empty-chunk check
+        // below ends the load; a separate cap check here could not change the
+        // outcome (#474: its `<` to `<=` mutant survived for that reason).
         var enumerator = items.GetAsyncEnumerator(token);
         try
         {
-            while (CurrentItemCount < MaximumItemCount)
+            while (true)
             {
                 var chunkLimit = ChunkFillLimit();
                 var chunk = new List<TRecord>(chunkLimit);
@@ -1040,7 +1043,9 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         var stillToSkip = Math.Max(0L, (long)SkipItemCount - CurrentSkippedItemCount);
         var stillAllowed = (long)MaximumItemCount - CurrentItemCount;
 
-        return (int)Math.Min(_batchCommitSize, stillToSkip + stillAllowed);
+        // Never negative, so the chunk's List capacity is always valid even if
+        // CurrentItemCount were somehow past the cap.
+        return (int)Math.Min(_batchCommitSize, Math.Max(0L, stillToSkip + stillAllowed));
     }
 
 
