@@ -1329,28 +1329,13 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
 
 
-    // Index just past the string literal starting at `start` ('' is an escaped quote); the end of the
-    // text when the literal is unterminated.
+    // Index just past the string literal starting at `start`; the end of the text when the literal
+    // is unterminated. An escaped quote ('') needs no special case: it reads as this literal closing
+    // and the next one opening at once, which skips exactly the same text.
     private static int SkipStringLiteral(string text, int start)
     {
-        var i = start + 1;
-        while (i < text.Length)
-        {
-            if (text[i] == '\'')
-            {
-                if (i + 1 < text.Length && text[i + 1] == '\'')
-                {
-                    i += 2;
-                    continue;
-                }
-
-                return i + 1;
-            }
-
-            i++;
-        }
-
-        return text.Length;
+        var close = text.IndexOf('\'', start + 1);
+        return close == -1 ? text.Length : close + 1;
     }
 
 
@@ -1360,51 +1345,55 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         // `while` rather than `for` — the loop intentionally jumps the cursor past
         // the matched parameter name in one step, which Sonar's S127 flags as
         // "loop counter mutated in body" when the cursor is a for-loop variable.
+        //
+        // ExtractInsertPrefix only accepts a template that ends with ')', so an '@' always has a
+        // character after it and a parameter name always stops before the end: past the loop
+        // condition the scan needs no bounds checks.
         var names = new List<string>();
         var spanList = new List<ParamSpan>();
         var i = 0;
         while (i < template.Length)
         {
-            if (template[i] == '\'')
+            var c = template[i];
+            if (c == '\'')
             {
                 i = SkipStringLiteral(template, i);
                 continue;
             }
 
-            if (template[i] != '@')
+            if (c != '@')
             {
                 i++;
                 continue;
             }
 
-            // @@name is a system variable (@@IDENTITY, @@ROWCOUNT), not a parameter.
-            if (i + 1 < template.Length && template[i + 1] == '@')
+            // @@name is a system variable (@@IDENTITY, @@ROWCOUNT), not a parameter. Its name holds
+            // no '@' or quote, so the scan passes over it like any other text.
+            var start = i + 1;
+            if (template[start] == '@')
             {
-                i += 2;
-                while (i < template.Length && (char.IsLetterOrDigit(template[i]) || template[i] == '_'))
-                {
-                    i++;
-                }
-
+                i = start + 1;
                 continue;
             }
 
-            var tokenStart = i;
-            var start = i + 1;
             var end = start;
-            while (end < template.Length && (char.IsLetterOrDigit(template[end]) || template[end] == '_'))
+            while (IsParameterNameChar(template[end]))
             {
                 end++;
             }
             if (end > start)
             {
                 names.Add(template.Substring(start, end - start));
-                spanList.Add(new ParamSpan(tokenStart, end - tokenStart));
+                spanList.Add(new ParamSpan(i, end - i));
             }
             i = end;
         }
         return new TemplateParams(names, spanList);
     }
+
+
+
+    private static bool IsParameterNameChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
 
 
