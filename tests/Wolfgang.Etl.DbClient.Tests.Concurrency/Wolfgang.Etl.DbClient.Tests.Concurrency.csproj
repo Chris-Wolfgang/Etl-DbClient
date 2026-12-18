@@ -30,8 +30,8 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Coyote" Version="1.7.11" />
-    <PackageReference Include="Microsoft.Coyote.Test" Version="1.7.11" />
+    <PackageReference Include="Microsoft.Coyote" Version="1.8.0" />
+    <PackageReference Include="Microsoft.Coyote.Test" Version="1.8.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- GHSA-2m69-gcr7-jv3q: see sister-csproj note in Example.AutoSql. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
