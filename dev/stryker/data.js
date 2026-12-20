@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797143110879,
+  "lastUpdate": 1797747629401,
   "repoUrl": "https://github.com/Chris-Wolfgang/Etl-DbClient",
   "entries": {
     "Mutation score": [
@@ -269,6 +269,33 @@ window.BENCHMARK_DATA = {
           {
             "name": "Mutation score (tests/Wolfgang.Etl.DbClient.Tests.Unit)",
             "value": 95.54,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Chris Wolfgang",
+            "username": "Chris-Wolfgang",
+            "email": "210299580+Chris-Wolfgang@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "13c01443cc8bbb449dbf992cc5fdaf1853aeff06",
+          "message": "refactor(loader): drop the chunked loop's unobservable cap guard (#474) (#754)\n\nThe chunked auto-transaction loop checked CurrentItemCount <\nMaximumItemCount before each chunk, but once the cap is reached\nChunkFillLimit() is 0, so the inner loop reads nothing from the source and\nthe empty-chunk check ends the load anyway. That is why the guard's `<` to\n`<=` Equality mutant (DbLoader.cs:1000) survived: no test could observe it.\n\nThe loop is now `while (true)`, ended by the empty chunk. ChunkFillLimit()\nclamps its result at 0 so the chunk's List capacity can never be negative.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-17T13:35:54Z",
+          "url": "https://github.com/Chris-Wolfgang/Etl-DbClient/commit/13c01443cc8bbb449dbf992cc5fdaf1853aeff06"
+        },
+        "date": 1797747623588,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Mutation score (tests/Wolfgang.Etl.DbClient.Tests.Unit)",
+            "value": 99.59,
             "unit": "%"
           }
         ]
