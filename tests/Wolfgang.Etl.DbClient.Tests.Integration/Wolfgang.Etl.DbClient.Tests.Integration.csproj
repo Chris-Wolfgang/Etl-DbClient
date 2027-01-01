@@ -44,7 +44,7 @@
          CockroachDB v24.3.5 with EndOfStreamException on every CockroachDb test, while PostgreSQL
          itself is fine on 10.x. Move together with the CockroachDB image pin in CockroachDbFixture. -->
     <PackageReference Include="Npgsql" Version="9.0.5" />
-    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="MySqlConnector" Version="3.1.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- GHSA-2m69-gcr7-jv3q: see sister-csproj note in Example.AutoSql. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
