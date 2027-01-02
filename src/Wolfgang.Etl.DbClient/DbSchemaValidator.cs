@@ -146,6 +146,7 @@ public static class DbSchemaValidator
     /// <exception cref="InvalidOperationException">
     /// The type has no usable <c>[Table]</c> mapping, the table cannot be queried, or a mapped column is missing.
     /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     internal static async Task ValidateAsync<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord>
     (
         DbConnection connection,
@@ -178,6 +179,11 @@ public static class DbSchemaValidator
             {
                 // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
                 reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbException ex) when (cancellationToken.IsCancellationRequested)
+            {
+                // Some providers (SqlClient) report a command cancelled in flight as their own exception.
+                throw new OperationCanceledException("The schema validation was cancelled.", ex, cancellationToken);
             }
             catch (DbException ex)
             {

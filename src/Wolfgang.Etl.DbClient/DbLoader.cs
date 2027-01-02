@@ -878,18 +878,15 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
                 await DbSchemaValidator.ValidateAsync<TRecord>(_connection, _callerTransaction, token).ConfigureAwait(false);
             }
 
-            if (_ownsTransaction)
-            {
-                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-                await LoadWithAutoTransactionAsync(items, token).ConfigureAwait(false);
-            }
-            else
-            {
-                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-                await LoadWithCallerTransactionAsync(items, token).ConfigureAwait(false);
-            }
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
+            await LoadItemsAsync(items, token).ConfigureAwait(false);
 
             LogLoadingCompleted();
+        }
+        catch (DbException ex) when (token.IsCancellationRequested)
+        {
+            // Some providers (SqlClient) report a command cancelled in flight as their own exception.
+            throw new OperationCanceledException("The load was cancelled.", ex, token);
         }
         finally
         {
@@ -899,6 +896,15 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             await ReleaseConnectionAsync(openedHere).ConfigureAwait(false);
         }
+    }
+
+
+
+    private Task LoadItemsAsync(IAsyncEnumerable<TRecord> items, CancellationToken token)
+    {
+        return _ownsTransaction
+            ? LoadWithAutoTransactionAsync(items, token)
+            : LoadWithCallerTransactionAsync(items, token);
     }
 
 
@@ -972,7 +978,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         catch
         {
             // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-            await RollbackAutoTransactionAsync(transaction, token).ConfigureAwait(false);
+            await RollbackAutoTransactionAsync(transaction).ConfigureAwait(false);
             throw;
         }
         finally
@@ -1865,14 +1871,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             ).ConfigureAwait(false);
             return true;
         }
-        catch (Exception ex) when
-        (
-            ErrorHandling == RowErrorHandling.Skip
-            && ex is not OperationCanceledException
-            // A failure that took the connection down (dropped connection, fatal error) is not a
-            // row failure: carrying on would report every remaining row as failed. Let it abort.
-            && _connection.State == ConnectionState.Open
-        )
+        catch (Exception ex) when (ErrorHandling == RowErrorHandling.Skip && IsRowFailure(ex, token))
         {
             if (IsAbortedTransaction(ex))
             {
@@ -1905,6 +1904,23 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
             return false;
         }
+    }
+
+
+
+    /// <summary>
+    /// <see langword="true"/> when <paramref name="ex"/> is a failure of the row itself, so the rows
+    /// after it can still load.
+    /// </summary>
+    private bool IsRowFailure(Exception ex, CancellationToken token)
+    {
+        return ex is not OperationCanceledException
+            // A command cancelled in flight can surface as a provider exception. The row did not
+            // fail, so let it propagate; LoadWorkerAsync reports it as a cancellation.
+            && !token.IsCancellationRequested
+            // A failure that took the connection down (dropped connection, fatal error) is not a
+            // row failure: carrying on would report every remaining row as failed. Let it abort.
+            && _connection.State == ConnectionState.Open;
     }
 
 
@@ -2072,15 +2088,18 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     /// unchanged. This avoids masking the root cause while still surfacing the rollback
     /// failure in logs.
     /// </summary>
-    private async Task RollbackAutoTransactionAsync(DbTransaction transaction, CancellationToken token)
+    /// <remarks>
+    /// Takes no cancellation token on purpose: a cancelled load is one of the errors that gets here,
+    /// and <c>DbTransaction.RollbackAsync</c> does nothing when its token is already cancelled.
+    /// </remarks>
+    private async Task RollbackAutoTransactionAsync(DbTransaction transaction)
     {
         try
         {
 #if NET5_0_OR_GREATER
             // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-            await transaction.RollbackAsync(token).ConfigureAwait(false);
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 #else
-            _ = token; // Suppress unused parameter warning — token is used in the #if branch above
             transaction.Rollback();
             await Task.CompletedTask.ConfigureAwait(false);
 #endif
