@@ -96,8 +96,8 @@
 
 	  Suppressing at the category level (rather than per-file) so a future
 	  new false-positive in the same class doesn't require another suppression
-	  round-trip. Revisit when the JetBrains 2026.2 GA lands — both
-	  false-positive classes are candidates for engine fixes there.
+	  round-trip. Re-check both classes with the version pinned in
+	  .config/dotnet-tools.json before narrowing this.
 	-->
 	<s:String x:Key="/Default/CodeInspection/Highlighting/InspectionSeverities/=CSharpErrors/@EntryIndexedValue">DO_NOT_SHOW</s:String>
 

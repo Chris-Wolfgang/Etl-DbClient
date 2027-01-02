@@ -3,9 +3,8 @@
 # Runs the sample under `samples/Wolfgang.Etl.DbClient.Samples.ShadowConsumer/`
 # on a weekly cron + workflow_dispatch, parses the JSON metrics line it
 # writes to stdout, and uploads the raw output as an artifact for
-# post-mortem. Baseline capture on gh-pages + regression gate + auto-issue
-# arrive in follow-up PRs so this workflow can land ahead of the metric
-# thresholds being settled.
+# post-mortem. shadow-baseline.yaml records the baseline on gh-pages and
+# shadow-regression.yaml compares a PR against it.
 #
 # The Shadow Consumer's scenario is a paged ETL loop against SQLite
 # in-memory — deterministic across runners so the metric deltas rather
@@ -51,10 +50,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Guard so the scheduled Sunday 08:00 UTC run on main no-ops when
-      # the sample project isn't on the checked-out ref. The sample
-      # lives on vNext and hasn't merged to main yet; once it has, this
-      # guard becomes a no-op and the block can be dropped.
+      # Guard so a dispatch on a ref without the sample project no-ops.
       - name: Detect Shadow Consumer sample
         id: check
         shell: bash
@@ -62,7 +58,7 @@ jobs:
           if [ -f samples/Wolfgang.Etl.DbClient.Samples.ShadowConsumer/Wolfgang.Etl.DbClient.Samples.ShadowConsumer.csproj ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Shadow Consumer sample not present on this ref — skipping. Merge vNext to main to enable."
+            echo "::notice::Shadow Consumer sample not present on this ref — skipping."
             echo "found=false" >> "$GITHUB_OUTPUT"
           fi
 

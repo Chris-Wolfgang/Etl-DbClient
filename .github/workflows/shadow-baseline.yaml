@@ -1,6 +1,6 @@
 # Shadow-testing baseline capture — writes per-OS metrics from the Shadow
 # Consumer sample to gh-pages under `dev/shadow/<os>.json` on every push
-# to main. The regression-gate follow-up PR fetches from those JSONs at
+# to main. shadow-regression.yaml fetches those JSONs at
 # PR time and fails the run when a metric regresses beyond threshold.
 #
 # Separate from `shadow.yaml` (weekly cron + workflow_dispatch, ad-hoc

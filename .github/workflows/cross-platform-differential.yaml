@@ -22,7 +22,7 @@ on:
       - "Directory.Build.props"
       - ".github/workflows/cross-platform-differential.yaml"
   push:
-    branches: [main, vNext]
+    branches: [main]
     paths:
       - "src/**"
       - "tests/**"

@@ -2,7 +2,7 @@
 #
 # CodeQL (`codeql.yaml`) is our OSS-grade baseline. Semgrep adds a second
 # scanner with different rule packs (community C# taint, security-audit,
-# secrets, owasp-top-ten) — the goal is OVERLAPPING signal, not replacing
+# secrets) — the goal is OVERLAPPING signal, not replacing
 # CodeQL. When both agree a finding is real, confidence is higher; when
 # only one flags it, it's usually a false positive worth documenting.
 #
@@ -25,7 +25,7 @@ on:
       - '.github/requirements/semgrep.*'
       - '.semgrepignore'
   push:
-    branches: [main, vNext]
+    branches: [main]
     paths:
       - 'src/**'
       - '.github/workflows/semgrep.yaml'

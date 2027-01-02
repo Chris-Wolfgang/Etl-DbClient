@@ -117,7 +117,7 @@
 
     <!--
       Cross-OS reproducibility (#255):
-      Microsoft.SourceLink.GitHub maps source paths under the repo root to
+      SourceLink (part of the .NET SDK) maps source paths under the repo root to
       GitHub raw URLs, but doesn't touch OTHER absolute paths the compiler
       bakes into PDB records — most notably MSBuild-computed obj/bin
       intermediates. Those paths differ per-OS (`D:\a\Etl-DbClient\…` on

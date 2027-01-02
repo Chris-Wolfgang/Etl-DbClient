@@ -5,7 +5,7 @@
 # gh-pages by shadow-baseline.yaml (last recorded on push to main).
 #
 # Fails the workflow when a metric regresses beyond a per-metric threshold
-# (defaults per #130 AC: 20% latency, 50% allocations). Files a
+# (50% for the allocation metrics; latency is reported, not gated). Files a
 # `shadow-regression` issue on workflow_dispatch runs — same duplicate-
 # detection pattern as the fuzz-failure workflow (#275): comment on the
 # open one if it exists, otherwise create a new one. On pull_request runs,
@@ -370,7 +370,7 @@ jobs:
               echo "- Baseline source: \`https://chris-wolfgang.github.io/Etl-DbClient/dev/shadow/$OS.json\`"
               echo "- Artifact: \`shadow-regression-$OS\` on the run above (retention 60 days)"
               echo ""
-              echo "Thresholds are documented in \`.github/workflows/shadow-regression.yaml\` and were set to defaults per #130's AC: 20% latency, 50% allocations, 50% gen0, 200% + 15-collection absolute floor for gen1/gen2 (noisier)."
+              echo "Thresholds are documented in \`.github/workflows/shadow-regression.yaml\` : 50% for allocatedBytes, bytesPerRow and gen0. Latency and gen1/gen2 are reported but not gated."
               echo ""
               echo "Close this issue once the regression is either accepted (bump baseline via a manual \`workflow_dispatch\` on shadow-baseline.yaml) or resolved (fix the perf regression). The next workflow_dispatch run that still regresses on the same OS re-opens a fresh one automatically."
               echo ""
