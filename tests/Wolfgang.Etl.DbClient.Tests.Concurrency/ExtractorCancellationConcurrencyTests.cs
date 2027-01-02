@@ -10,10 +10,10 @@
 //      consumer actually observed. No off-by-one where the counter
 //      increments but the row wasn't handed to the consumer, or vice
 //      versa.
-//   3. The connection (opened by the extractor's ManageConnection code
-//      path) is closed / disposed even when cancellation aborts the
-//      iteration mid-flight — otherwise long-running consumers leak
-//      connections.
+//
+// Disposal of a connection the extractor owns under the same race is in
+// OwnedConnectionDisposalConcurrencyTests; this one uses an open connection
+// of the caller's, which the extractor leaves alone.
 //
 // Refs #137.
 

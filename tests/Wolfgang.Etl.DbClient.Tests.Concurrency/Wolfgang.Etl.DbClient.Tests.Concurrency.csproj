@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- net10.0 only: Coyote's scheduler rewrites IL, and it targets
-         .NET 8+ specifically. Running the concurrency suite across
+    <!-- net10.0 only: Coyote targets .NET 8+, and its rewriter has to run on
+         the framework the assemblies target. Running the concurrency suite across
          every TFM would multiply hours of exploration time without
          changing what races the scheduler explores. -->
     <TargetFramework>net10.0</TargetFramework>

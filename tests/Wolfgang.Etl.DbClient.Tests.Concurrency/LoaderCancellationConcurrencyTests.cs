@@ -7,14 +7,12 @@
 //   1. Under any interleaving of source-enumeration progress + cancel
 //      token fire, LoadAsync terminates. Either the whole batch loads
 //      OR OperationCanceledException propagates.
-//   2. CurrentItemCount on the loader never exceeds the number of items
-//      that were actually committed to the database. If the loader
-//      increments the counter but throws before ExecuteAsync completes,
-//      downstream metrics over-report the write.
-//   3. When cancellation aborts mid-batch, previously-committed rows
-//      (in the caller's own transaction, or in auto-commit mode)
-//      remain persisted — nothing rolls back rows that were already
-//      written in earlier iterations.
+//   2. The load is all or nothing. The loader owns the transaction here,
+//      so a completed load leaves every row in the table and a cancelled
+//      one is rolled back and leaves none.
+//   3. CurrentItemCount counts the rows that were executed. After a
+//      completed load that equals the rows in the table; after a rolled
+//      back one it still says how far the load got.
 //
 // Refs #137 (Coyote follow-up scope on #265 / #268).
 
@@ -60,6 +58,10 @@ internal sealed class LoadProbe
 
 public class LoaderCancellationConcurrencyTests
 {
+    private const int RowCount = 5;
+
+
+
     private static int Iterations =>
         int.TryParse(Environment.GetEnvironmentVariable("COYOTE_ITERATIONS"), out var n) && n > 0
             ? n
@@ -67,8 +69,8 @@ public class LoaderCancellationConcurrencyTests
 
     /// <summary>
     /// LoadAsync terminates cleanly under any interleaving of source
-    /// enumeration + cancel-token fire, and CurrentItemCount matches
-    /// the actual number of rows written to the destination table.
+    /// enumeration + cancel-token fire, and leaves either every row in the
+    /// destination table or none.
     /// </summary>
     [Fact]
     [Trait("Category", "Concurrency")]
@@ -95,7 +97,7 @@ public class LoaderCancellationConcurrencyTests
                 cts.Cancel();
             });
 
-            var loadTask = Task.Run(() => Outcome.FaultOfAsync(() => loader.LoadAsync(GenerateAsync(5, cts.Token), cts.Token)));
+            var loadTask = Task.Run(() => Outcome.FaultOfAsync(() => loader.LoadAsync(GenerateAsync(RowCount, cts.Token), cts.Token)));
 
             Task.WaitAll(cancelTask, loadTask);
 
@@ -113,12 +115,16 @@ public class LoaderCancellationConcurrencyTests
                 actualRows = Convert.ToInt32(count.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
             }
 
-            // Invariant: the loader's own count matches what's in the DB.
-            // If they diverge, a downstream progress metric would over-
-            // or under-report the actual write.
+            // Invariant: a completed load is persisted and counted in full, a
+            // cancelled one is rolled back in full.
+            var expectedRows = loadTask.Result is null ? RowCount : 0;
             Microsoft.Coyote.Specifications.Specification.Assert(
-                loader.CurrentItemCount == actualRows,
-                "Loader CurrentItemCount ({0}) does not match rows in destination ({1}).",
+                actualRows == expectedRows,
+                "Destination holds {0} rows, expected {1} (fault: {2}).",
+                actualRows, expectedRows, loadTask.Result);
+            Microsoft.Coyote.Specifications.Specification.Assert(
+                loader.CurrentItemCount >= actualRows && loader.CurrentItemCount <= RowCount,
+                "Loader CurrentItemCount ({0}) is out of range for {1} persisted rows.",
                 loader.CurrentItemCount, actualRows);
         });
     }
@@ -169,6 +175,39 @@ public class LoaderCancellationConcurrencyTests
         Assert.IsAssignableFrom<OperationCanceledException>(fault);
         Assert.Equal(0, loader.CurrentItemCount);
         Assert.Empty(await ReadValuesAsync(conn));
+    }
+
+
+
+    /// <summary>
+    /// The interleaving the race only hits by chance: the cancel lands after the first row was
+    /// executed. The row is counted, and the rollback removes it.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task LoadAsync_when_cancelled_after_the_first_row_rolls_back_and_keeps_the_count_of_executed_rows()
+    {
+        await using var conn = await CreateTableAsync();
+        var loader = new DbLoader<LoadProbe>(
+            conn,
+            "INSERT INTO load_probe (value) VALUES (@Value)");
+        using var cts = new CancellationTokenSource();
+
+        var fault = await Outcome.FaultOfAsync(() => loader.LoadAsync(CancelAfterFirstAsync(cts), cts.Token));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(fault);
+        Assert.Equal(1, loader.CurrentItemCount);
+        Assert.Empty(await ReadValuesAsync(conn));
+    }
+
+
+
+    // The second pull happens once the first row has been executed.
+    private static async IAsyncEnumerable<LoadProbe> CancelAfterFirstAsync(CancellationTokenSource cts)
+    {
+        yield return new LoadProbe { Value = "item-0" };
+        await cts.CancelAsync();
+        yield return new LoadProbe { Value = "item-1" };
     }
 
 

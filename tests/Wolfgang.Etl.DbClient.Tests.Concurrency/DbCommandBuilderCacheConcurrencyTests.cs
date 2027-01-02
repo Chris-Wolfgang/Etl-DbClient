@@ -2,19 +2,28 @@
 //
 // The cache is a ConcurrentDictionary<Type, TypeMetadata>. Concurrent
 // consumers of the same TRecord race each other on first access — the
-// invariant is: every thread ends up with the SAME SQL string (equal by
-// value; ideally reference-equal via the cache). Coyote's scheduler
+// invariant is: every thread ends up with the SAME SQL string. The cache is
+// process-wide, so only the first iteration would find it cold: the workers
+// therefore share a fresh TypeMetadata per iteration and race its
+// construction and its lazy INSERT SQL, which is what a first access does.
+// Coyote's scheduler
 // explores thousands of interleavings of those concurrent calls,
 // covering paths that a "run this test 10 000 times" stress test would
 // never reproduce reliably.
 //
-// Coyote's engine works without IL rewriting for tests that use
-// `TestingEngine.Create(config, action).Run()` directly — the engine
-// takes control of the scheduler for the duration of `action`. That's
-// what these xunit facts do. If we ever want the deeper systematic
-// coverage that rewriting provides (every `await` intercepted, not
-// just the ones inside our test action), a follow-up can add a
-// coyote-rewrite step to the CI build pipeline.
+// That only holds once the assemblies have been through `coyote rewrite`,
+// which is what puts Task.Run, Task.WaitAll and every await under the
+// engine's control. concurrency.yaml rewrites them (coyote.rewrite.json
+// lists which) before the weekly run. Everywhere else, the PR stages
+// included, the tests run unrewritten: each iteration is then one ordinary
+// run with the operating system's timing, a stress loop.
+//
+// To rewrite locally, build this project in Release and run, from its
+// folder:
+//   dotnet <nuget packages>/microsoft.coyote.cli/1.8.0/tools/net10.0/any/coyote.dll rewrite coyote.rewrite.json
+// then `dotnet test --no-build -c Release`. `dotnet coyote` does not work:
+// under the .NET 11 SDK it starts a .NET 11 host, which refuses net10.0
+// assemblies.
 //
 // Refs #137.
 
@@ -62,10 +71,9 @@ public class DbCommandBuilderCacheConcurrencyTests
             : 100;
 
     /// <summary>
-    /// Under any interleaving of N concurrent BuildSelect callers on the
-    /// same TRecord, every caller must observe the same SQL string.
-    /// A missing lock / race in the cache would surface as one caller
-    /// getting a partially-built or stale-metadata version.
+    /// Under any interleaving of N concurrent first-time builders of the
+    /// same TRecord, every caller must observe the same SELECT SQL, and it
+    /// is the one the cache hands out.
     /// </summary>
     [Fact]
     [Trait("Category", "Concurrency")]
@@ -81,29 +89,27 @@ public class DbCommandBuilderCacheConcurrencyTests
                 var idx = i;
                 tasks[i] = Task.Run(() =>
                 {
-                    results[idx] = DbCommandBuilder.BuildSelect<ConcurrentProbe>();
+                    results[idx] = DbCommandBuilder.BuildMetadata(typeof(ConcurrentProbe)).SelectSql;
                 });
             }
             Task.WaitAll(tasks);
 
-            // All workers must have received the same string. Reference
-            // equality would be stronger (proves cache hit), but string
-            // interning could confuse it — value equality is enough for
-            // the race-free invariant.
-            var first = results[0];
-            for (var i = 1; i < workers; i++)
+            // The cache must hand out the SQL every uncached build arrived at.
+            var first = DbCommandBuilder.BuildSelect<ConcurrentProbe>();
+            for (var i = 0; i < workers; i++)
             {
                 Microsoft.Coyote.Specifications.Specification.Assert(
                     string.Equals(results[i], first, StringComparison.Ordinal),
-                    "Worker {0} observed a different SELECT SQL than worker 0: '{1}' vs '{2}'.",
+                    "Worker {0} observed a different SELECT SQL than the cache: '{1}' vs '{2}'.",
                     i, results[i], first);
             }
         });
     }
 
     /// <summary>
-    /// Same invariant, INSERT flavour. Insert has a separate lazy under
-    /// TypeMetadata so its race path is distinct from Select's.
+    /// Same invariant, INSERT flavour. The INSERT SQL is a Lazy on the shared
+    /// TypeMetadata, so the workers race its first evaluation: all must get
+    /// the one string that evaluation produced.
     /// </summary>
     [Fact]
     [Trait("Category", "Concurrency")]
@@ -112,6 +118,7 @@ public class DbCommandBuilderCacheConcurrencyTests
         RunUnderCoyote(() =>
         {
             const int workers = 4;
+            var metadata = DbCommandBuilder.BuildMetadata(typeof(ConcurrentProbe));
             var results = new string[workers];
             var tasks = new Task[workers];
             for (var i = 0; i < workers; i++)
@@ -119,7 +126,7 @@ public class DbCommandBuilderCacheConcurrencyTests
                 var idx = i;
                 tasks[i] = Task.Run(() =>
                 {
-                    results[idx] = DbCommandBuilder.BuildInsert<ConcurrentProbe>();
+                    results[idx] = metadata.InsertSql;
                 });
             }
             Task.WaitAll(tasks);
@@ -128,8 +135,8 @@ public class DbCommandBuilderCacheConcurrencyTests
             for (var i = 1; i < workers; i++)
             {
                 Microsoft.Coyote.Specifications.Specification.Assert(
-                    string.Equals(results[i], first, StringComparison.Ordinal),
-                    "Worker {0} observed a different INSERT SQL than worker 0.",
+                    ReferenceEquals(results[i], first),
+                    "Worker {0} observed a different INSERT SQL string than worker 0.",
                     i);
             }
         });

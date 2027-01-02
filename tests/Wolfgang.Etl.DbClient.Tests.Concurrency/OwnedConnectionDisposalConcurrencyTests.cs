@@ -7,25 +7,24 @@
 //   (b) OWNED: the DbProviderFactory ctor. The extractor / loader
 //       creates the connection internally and MUST dispose it in a
 //       finally block at the end of ExtractWorkerAsync /
-//       LoadWorkerAsync (DbExtractor.cs:622-625, DbLoader.cs:637-640).
+//       LoadWorkerAsync.
 //
 // This test covers path (b): under any interleaving of enumeration
 // progress + cancel-token fire, the internal connection is disposed
 // exactly once — no leak, no double-dispose crash — even when the
 // finally block races with the cancellation propagation.
 //
-// The observable invariant: after enumeration terminates (normally or
-// via OCE), a subsequent enumeration attempt on the same extractor
-// throws (because the connection was disposed) rather than silently
-// no-op or crash the process. A missing dispose would leave a live
-// connection; a double dispose would throw ObjectDisposedException
-// from the FIRST call before the second enumeration ever ran.
+// The observable invariant: the factory hands out connections that count
+// their disposals, and after enumeration terminates (normally or via OCE)
+// every connection it created has been disposed exactly once. A later
+// enumeration on the same extractor gets a connection of its own and works.
 //
 // Refs #137 follow-up.
 
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -76,8 +75,7 @@ public class OwnedConnectionDisposalConcurrencyTests
     /// <summary>
     /// Owned-connection extractor: under cancellation race, the finally
     /// block that disposes the internal DbConnection must still run
-    /// exactly once. Observed by attempting a second enumeration and
-    /// asserting the first enumeration didn't leave a corrupted state.
+    /// exactly once. Observed on the connection itself.
     /// </summary>
     [Fact]
     [Trait("Category", "Concurrency")]
@@ -88,7 +86,8 @@ public class OwnedConnectionDisposalConcurrencyTests
             // Owned-connection ctor path: extractor creates + disposes
             // the connection internally. Each ExtractAsync call opens
             // a fresh connection via the factory, then disposes it.
-            var extractor = CreateOwnedExtractor();
+            var factory = new TrackingFactory();
+            var extractor = CreateOwnedExtractor(factory);
 
             using var cts = new CancellationTokenSource();
 
@@ -110,6 +109,12 @@ public class OwnedConnectionDisposalConcurrencyTests
                 fault is null or OperationCanceledException,
                 "First enumeration threw an unexpected exception type: {0}",
                 fault);
+
+            var disposals = factory.Created.Single().DisposeCount;
+            Microsoft.Coyote.Specifications.Specification.Assert(
+                disposals == 1,
+                "The owned connection was disposed {0} times, expected once (fault: {1}).",
+                disposals, fault);
         });
     }
 
@@ -124,7 +129,8 @@ public class OwnedConnectionDisposalConcurrencyTests
     [Trait("Category", "Concurrency")]
     public async Task ExtractAsync_owned_connection_when_never_cancelled_yields_the_row_on_every_run()
     {
-        var extractor = CreateOwnedExtractor();
+        var factory = new TrackingFactory();
+        var extractor = CreateOwnedExtractor(factory);
         var rows = new List<OwnedProbe>();
 
         var first = await Outcome.DrainAsync(Capture(extractor.ExtractAsync(CancellationToken.None), rows));
@@ -136,6 +142,7 @@ public class OwnedConnectionDisposalConcurrencyTests
         Assert.Equal(1, Assert.Single(rows).Id);
         Assert.Null(second.Fault);
         Assert.Equal(1, second.Observed);
+        Assert.Equal([1, 1], factory.Created.Select(c => c.DisposeCount));
     }
 
 
@@ -143,11 +150,43 @@ public class OwnedConnectionDisposalConcurrencyTests
     // Owned-connection ctor path: the extractor creates + disposes the
     // connection internally. Each ExtractAsync call opens a fresh in-memory
     // SQLite connection via the factory, so the query needs no table.
-    private static DbExtractor<OwnedProbe> CreateOwnedExtractor() =>
+    private static DbExtractor<OwnedProbe> CreateOwnedExtractor(DbProviderFactory factory) =>
         new(
-            SqliteFactory.Instance,
+            factory,
             "Data Source=:memory:",
             "SELECT 1 AS Id");
+
+
+
+    private sealed class TrackingFactory : DbProviderFactory
+    {
+        internal List<TrackingConnection> Created { get; } = [];
+
+
+
+        public override DbConnection CreateConnection()
+        {
+            var connection = new TrackingConnection();
+            Created.Add(connection);
+            return connection;
+        }
+    }
+
+
+
+    private sealed class TrackingConnection : SqliteConnection
+    {
+        internal int DisposeCount { get; private set; }
+
+
+
+        // DbConnection.DisposeAsync calls Dispose, so this sees both ways of disposing.
+        protected override void Dispose(bool disposing)
+        {
+            DisposeCount++;
+            base.Dispose(disposing);
+        }
+    }
 
 
 

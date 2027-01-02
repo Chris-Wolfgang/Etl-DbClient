@@ -1,0 +1,8 @@
+{
+  "AssembliesPath": "bin/Release/net10.0",
+  "Assemblies": [
+    "Wolfgang.Etl.DbClient.Tests.Concurrency.dll",
+    "Wolfgang.Etl.DbClient.dll",
+    "Wolfgang.Etl.Abstractions.dll"
+  ]
+}
