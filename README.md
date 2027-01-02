@@ -4,7 +4,7 @@ Extractors and Loaders for working with SQL databases using ADO.NET
 
 [![NuGet](https://img.shields.io/nuget/v/Wolfgang.Etl.DbClient.svg?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Wolfgang.Etl.DbClient/)
 [![Downloads](https://img.shields.io/nuget/dt/Wolfgang.Etl.DbClient.svg?logo=nuget&label=downloads)](https://www.nuget.org/packages/Wolfgang.Etl.DbClient/)
-[![PR build](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/Etl-DbClient/pr.yaml?event=pull_request_target&label=PR%20build&logo=github)](https://github.com/Chris-Wolfgang/Etl-DbClient/actions/workflows/pr.yaml)
+[![PR build](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/Etl-DbClient/pr.yaml?event=pull_request&label=PR%20build&logo=github)](https://github.com/Chris-Wolfgang/Etl-DbClient/actions/workflows/pr.yaml)
 [![release](https://img.shields.io/github/actions/workflow/status/Chris-Wolfgang/Etl-DbClient/release.yaml?event=release&label=release&logo=github)](https://github.com/Chris-Wolfgang/Etl-DbClient/actions/workflows/release.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-Multi--Targeted-purple.svg)](https://dotnet.microsoft.com/)
@@ -133,7 +133,7 @@ using Wolfgang.Etl.DbClient;
 // Same-database ETL: filter with server-side paging, then reload
 await EtlPipeline
     .Create()
-    .DbExtractor<Invoice>(sourceConn, "SELECT * FROM Invoices WHERE Status = @Status")
+    .DbExtractor<Invoice>(sourceConn, "SELECT * FROM Invoices WHERE Status = @Status ORDER BY Id")
     .Parameters(new DynamicParameters(new { Status = "paid" }))
     .PagingClauseTemplate(PagingClauseTemplates.SqlServer)  // required: paging syntax is dialect-specific
     .ServerOffset(0)
@@ -183,7 +183,7 @@ runnable project.
 | Source Generator | `[DbTable]` / `[DbColumn]` / `[DbKey]` emit `Insert`, `Select`, `Update`, `Delete` SQL and a reflection-free binder at compile time |
 | Options Records | `DbExtractorOptions` / `DbLoaderOptions` passed to the constructor (the property setters are obsolete) |
 | Structured Logging | Optional `ILogger` integration |
-| Multi-TFM | Targets .NET Framework 4.6.2+, .NET Standard 2.0, and .NET 5.0–10.0 |
+| Multi-TFM | Targets .NET Framework 4.6.2+, .NET Standard 2.0, and .NET 5.0–11.0 |
 
 ---
 
@@ -230,7 +230,7 @@ This library targets:
 
 - **.NET Framework:** 4.6.2, 4.7.2, 4.8, 4.8.1
 - **.NET Standard:** 2.0
-- **.NET:** 5.0, 6.0, 7.0, 8.0, 9.0, 10.0
+- **.NET:** 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0
 
 See the [NuGet package page](https://www.nuget.org/packages/Wolfgang.Etl.DbClient/) for the authoritative per-TFM compatibility matrix.
 
@@ -273,11 +273,11 @@ This library uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enfor
   `net472`, `net48`, `net481`, `netstandard2.0` and `net5.0` through `net11.0`, and your own
   project can target any of them
 - To run the full test matrix locally you also need to execute the down-level targets. CI
-  installs the .NET Core 3.1, 5.0, 6.0, 7.0, 8.0, 9.0 and 10.0 **SDKs** via `actions/setup-dotnet`
+  installs the .NET Core 3.1, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0 and 11.0 **SDKs** via `actions/setup-dotnet`
   (each brings its own runtime); locally the matching runtimes are enough. Building alone
   needs neither.
-- CI test matrix: five legs. Stage 1 linux-x64 (.NET 5.0-10.0), Stage 2 windows-x64
-  (.NET 5.0-10.0 and .NET Framework 4.6.2-4.8.1), Stage 3 macos-arm64, Stage 4 linux-arm64
+- CI test matrix: five legs. Stage 1 linux-x64 (.NET 5.0-11.0), Stage 2 windows-x64
+  (.NET 5.0-11.0 and .NET Framework 4.6.2-4.8.1), Stage 3 macos-arm64, Stage 4 linux-arm64
   (`ubuntu-24.04-arm`) and Stage 5 windows-arm64 (`windows-11-arm`); the last three run
   net6.0 and later. The Testcontainers integration suites run on Linux x64 only.
 - Optional: [PowerShell Core](https://github.com/PowerShell/PowerShell) for formatting scripts

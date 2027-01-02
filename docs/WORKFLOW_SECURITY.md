@@ -6,175 +6,52 @@ This document describes the security measures implemented in the GitHub Actions 
 
 ## Security Architecture
 
-### 1. Workflow YAML Protection
+### 1. PR code runs without privileges
 
-**Mechanism**: `pull_request_target` trigger
+`pr.yaml` runs on `pull_request` (and on pushes to `main`). It builds and tests the PR's own code with the PR's own copies of the workflow and of every analyzer and config file, so a PR is checked as it will merge. That is safe because there is nothing for untrusted code to reach:
 
-The PR workflow uses `pull_request_target` instead of `pull_request`. This means:
-- The workflow YAML file is always executed from the base branch (main)
-- Pull requests cannot modify the workflow logic that validates them
-- Prevents malicious PRs from weakening or bypassing validation checks
+- `permissions: contents: read` for the whole workflow. GitHub also gives a fork's `pull_request` run a read-only token and no secrets, and no job uses a secret.
+- The only write scope, `security-events: write`, is on `inspectcode-upload`, a job that downloads a SARIF artifact and never checks out PR code.
+- Every checkout sets `persist-credentials: false`, so the token is not left in git config. This does not stop a step from using `GITHUB_TOKEN` when the workflow passes it in.
 
-**Code Reference**:
-```yaml
-on:
-  pull_request_target:  # Runs from the main branch, not from PR branch
-    branches:
-      - main
-```
+### 2. A PR cannot quietly weaken its own checks
 
-### 2. Configuration File Protection
+Because the PR's own config is what runs, a PR could loosen a gate and pass it in the same change. `.github/workflows/protected-files.yaml` (check name `Protected Files Guard`) prevents that:
 
-**Problem**: While `pull_request_target` protects the workflow YAML, the checked-out code includes configuration files (`.editorconfig`, `BannedSymbols.txt`, etc.) that control:
-- Code analyzer behavior
-- Code quality standards
-- Security scanning rules
+- It runs on `pull_request_target`, so its definition always comes from `main`. It never checks out or executes anything from the PR: it reads the list of changed files through the API.
+- No protected file changed: it passes.
+- Only protected files changed: it passes with a notice. A maintainer reviews the diff, which is the change that decides what later PRs are checked against.
+- Protected files together with anything else: it fails. The PR has to be split.
+- Dependabot is exempt: its bumps to protected files such as `Directory.Build.props` are legitimate.
 
-A malicious PR could modify these files to disable security checks.
+The protected files are listed in the `case` statement of that workflow: the workflows, the analyzer and build config, the coverage and gitleaks config, the tool manifest, the license-audit policy, and the scripts CI runs.
 
-**Solution**: After checking out the PR code, we fetch and overwrite configuration files from the trusted main branch.
+The guard is not a required check yet, so a red guard does not block the merge button ([#796](https://github.com/Chris-Wolfgang/Etl-DbClient/issues/796)).
 
-**Protected Configuration Files**:
-- `.editorconfig` - Code style and analyzer rules
-- `Directory.Build.props` - MSBuild properties
-- `Directory.Build.targets` - MSBuild targets
-- `BannedSymbols.txt` - Banned API usage rules
-- `*.globalconfig` - Global analyzer configuration
-- `*.ruleset` - Code analysis rulesets
-- `.github/workflows/*.yml` and `.github/workflows/*.yaml` - Workflow definitions
+### 3. Files that are still taken from `main`
 
-In addition to the overwrite step, a separate "Detect protected configuration file changes" step in `pr.yaml` causes the PR to fail if any of these files differ from `main`, signalling that a maintainer must manually review the change. Dependabot is exempted (its bumps to `Directory.Build.props` are legitimate).
+`license-audit.yaml` reads its policy files (`.github/license-audit/*.json`) from `main` on pull requests and fails closed if it cannot, so a PR cannot allow a license for its own audit.
 
-**Implementation** (in jobs that consume project source — e.g. `detect-projects`, the test stages, and the security scans; *not* the `secrets-scan` job, which only fetches `.gitleaks.toml`):
-```yaml
-- name: Fetch trusted configuration files from main branch
-  run: |
-    echo "Fetching configuration files from main branch to prevent malicious overrides..."
-    
-    # Fetch the main branch
-    git fetch origin main:main-branch
-    
-    # List of configuration files that should come from trusted main branch
-    config_files=(
-      ".editorconfig"
-      "Directory.Build.props"
-      "Directory.Build.targets"
-      "BannedSymbols.txt"
-      "*.globalconfig"
-      "*.ruleset"
-      ".github/workflows/*.yml"
-      ".github/workflows/*.yaml"
-    )
-    
-    # Copy each configuration file from main branch if it exists
-    for config_file in "${config_files[@]}"; do
-      # [Copy logic - see workflow file for full implementation]
-    done
-```
+## Attack Scenarios
 
-### 3. Credential Protection
-
-**Mechanism**: `persist-credentials: false`
-
-All checkout steps include `persist-credentials: false` to prevent the checkout token from being written to git config:
-
-```yaml
-- name: Checkout code
-  uses: actions/checkout@v6
-  with:
-    ref: refs/pull/${{ github.event.pull_request.number }}/head
-    persist-credentials: false
-```
-
-**Note**: This prevents the token from being stored in git config, but does NOT prevent steps from accessing `GITHUB_TOKEN` if explicitly exposed.
-
-### 4. Minimal Permissions
-
-The workflow runs with minimal required permissions:
-
-```yaml
-permissions:
-  contents: read
-```
-
-This limits the impact if the `GITHUB_TOKEN` is somehow exposed or misused.
-
-## Attack Scenarios Prevented
-
-### Scenario 1: Malicious Workflow Modification
-**Attack**: PR modifies `.github/workflows/pr.yaml` to disable security checks
-**Prevention**: `pull_request_target` ensures workflow runs from main branch
-**Status**: ✅ Protected
-
-### Scenario 2: Configuration File Tampering
-**Attack**: PR modifies `.editorconfig` to disable security analyzers
-**Prevention**: Configuration files are fetched from main branch after checkout
-**Status**: ✅ Protected
-
-### Scenario 3: Credential Theft
-**Attack**: PR contains malicious code that tries to access GitHub credentials
-**Prevention**: `persist-credentials: false` + minimal permissions
-**Status**: ✅ Protected
-
-### Scenario 4: Code Analysis Bypass
-**Attack**: PR modifies `BannedSymbols.txt` or `.ruleset` to allow dangerous APIs
-**Prevention**: These files are fetched from main branch after checkout
-**Status**: ✅ Protected
-
-## Validation
-
-The following manual validation scenarios can be used when reviewing changes to the workflow security model:
-
-1. **Configuration Fetch Validation**: Confirm that configuration files are fetched from the `main` branch during workflow execution
-2. **Malicious Modification Validation**: Simulate a PR that modifies `.editorconfig` to disable analyzers and confirm the workflow replaces it with the trusted version from `main`
+| Attack | What stops it |
+|---|---|
+| A PR edits `pr.yaml`, `.editorconfig`, `BannedSymbols.txt` or another gate together with code | `Protected Files Guard` fails the PR |
+| A PR contains code that looks for credentials | Read-only token, no secrets, `persist-credentials: false` |
+| A PR forges or dismisses code-scanning alerts | The jobs that build PR code have no `security-events` scope |
 
 ## Maintenance
 
-### Making Changes to Protected Configuration Files
+### Changing a protected file
 
-To update protected configuration files (`.editorconfig`, `BannedSymbols.txt`, etc.), follow this workflow:
+1. Put the protected files in a PR of their own. The guard passes it as configuration-only, and `pr.yaml` runs with the new configuration.
+2. Merge it on review, then bring `main` into the PR that needs it.
 
-1. **Create a PR with your configuration changes**
-   - Make changes to the configuration file(s) in your PR branch
-   - The PR workflow will still fetch and use the current main branch version for testing
-   - This means your PR will be tested against the **existing** configuration standards
+Relaxing a rule and adding the code that needs the relaxed rule therefore takes two PRs. That is deliberate.
 
-2. **Get your PR reviewed and merged to main**
-   - Once merged, your configuration changes become the new "trusted" version on main
-   - Future PRs will automatically use your updated configuration
+### Protecting another file
 
-3. **Why this works:**
-   - Configuration changes are intentionally one commit behind during PR validation
-   - This ensures you can't weaken security standards in the same PR that adds problematic code
-   - After merge, the new standards apply to all subsequent PRs
-
-**Example Workflow:**
-```
-PR #1: Update .editorconfig to add new rule
-  ↓ (tested with old .editorconfig from main)
-  ↓ (approved and merged)
-  ↓
-Main: Now has updated .editorconfig
-
-PR #2: New feature
-  ↓ (tested with updated .editorconfig from main)
-  ↓ (builds/tests using new rules)
-```
-
-**Important Notes:**
-- If you need to relax a security rule AND add code that violates the old rule in the same change, you'll need two PRs:
-  1. First PR: Update the configuration file only
-  2. Second PR: Add the code that requires the relaxed rules
-- This is intentional security design to prevent simultaneous weakening of standards and addition of problematic code
-
-### Adding New Protected Configuration Files
-
-When adding new configuration files that control code quality or security:
-
-1. Add the file name to the `config_files` array in every job that runs `Fetch trusted configuration files from main branch` (the project-detection job, each test-stage job, and the security-scan jobs — search `pr.yaml` for that step name to find them all). The `secrets-scan` job does not consume project config files and does not need to be updated.
-2. Add the file path to the "Detect protected configuration file changes" guard in `pr.yaml` so PRs that touch the file fail with a maintainer-review banner.
-3. Test that the file is correctly fetched from main branch.
-4. Update this documentation.
+Add its path to the `case` statement in `protected-files.yaml`, and to the list in `.github/copilot-instructions.md`.
 
 ## OSSF Scorecard
 

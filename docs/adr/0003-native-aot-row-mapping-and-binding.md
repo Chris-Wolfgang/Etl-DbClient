@@ -1,6 +1,6 @@
 # ADR-0003: Native AOT support: annotate TRecord, keep Dapper on the JIT, map and bind without Reflection.Emit under AOT
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-10-30
 - **Deciders**: @Chris-Wolfgang
 - **Tags**: `aot`, `trimming`, `api-shape`

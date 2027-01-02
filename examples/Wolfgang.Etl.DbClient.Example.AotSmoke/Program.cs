@@ -6,12 +6,10 @@
 // through — Dapper's reflection-driven QueryAsync<T>, attribute
 // discovery on TRecord types, dynamic generic instantiation.
 //
-// The `aot-smoke` workflow captures IL2xxx / AOT0xxx / IL3xxx
-// warnings from `dotnet publish` and reports them. It is
-// informational (non-blocking) today because Dapper 2.1.66 has
-// known trim/AOT gaps that no consumer can annotate around from
-// the outside. Blocking-mode is a follow-up, tracked in the
-// aot-smoke workflow file.
+// The `aot-smoke` workflow publishes and runs this project and reports
+// the IL2xxx / AOT0xxx / IL3xxx warnings from `dotnet publish`. The
+// warnings that remain come from Dapper, which is not trim-annotated;
+// ADR 0003 describes how the library avoids those code paths.
 
 using System;
 using System.Linq;

@@ -37,6 +37,10 @@ repos/Chris-Wolfgang/Etl-DbClient/rulesets/14462276`, read-only).
 | `Detect .NET Projects` | `pr.yaml` |
 | `Integration (all)` | `pr.yaml` (aggregator over the per-RDBMS matrix) |
 
+`Detect .NET Projects` does not guard the protected files. `Protected Files Guard`
+(`protected-files.yaml`) does, and it is not required
+([#796](https://github.com/Chris-Wolfgang/Etl-DbClient/issues/796)).
+
 Checks that run on PRs but are **not** required: `Changelog Fragment Check`,
 `ReSharper InspectCode`, `actionlint` / `zizmor` (`actions-audit.yaml`) and
 `PublishAot + PublishTrimmed` (`aot-smoke.yaml`, path-filtered to `src/**`; see [#476](https://github.com/Chris-Wolfgang/Etl-DbClient/issues/476)).

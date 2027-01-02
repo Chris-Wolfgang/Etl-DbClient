@@ -175,9 +175,9 @@ Before creating a production GitHub Release (e.g., `v1.0.0`):
 ┌─────────────────────────────────────────────────────────────┐
 │  Job 1: validate-release (Windows)                          │
 │  • Restore & Build                                          │
-│  • Test all frameworks (net5.0-10.0, net462-481)           │
+│  • Test all frameworks (net5.0-11.0, net462-481)           │
 │  • Collect coverage                                         │
-│  • Enforce 90% threshold                                    │
+│  • Enforce coverage thresholds                              │
 │  • Upload coverage artifacts                                │
 └─────────────────────────────────────────────────────────────┘
                             │
@@ -203,8 +203,8 @@ Before creating a production GitHub Release (e.g., `v1.0.0`):
 
 | Issue | Before | After |
 |-------|--------|-------|
-| **Framework Coverage** | Default framework only | All frameworks (net5.0-10.0, net462-481) |
-| **Code Coverage** | Not enforced | 90% threshold enforced |
+| **Framework Coverage** | Default framework only | All frameworks (net5.0-11.0, net462-481) |
+| **Code Coverage** | Not enforced | Thresholds enforced |
 | **Package Validation** | None | Smoke test installation |
 | **Deployment** | Incomplete publish script | Automatic publishing after validation |
 | **Secret Validation** | None | Validates before publishing |

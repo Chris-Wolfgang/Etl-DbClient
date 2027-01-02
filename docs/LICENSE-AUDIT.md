@@ -6,7 +6,7 @@ Dependabot tracks dependency *versions* (and CVE alerts). It does not check the 
 
 ## What runs
 
-`.github/workflows/license-audit.yaml` runs on every PR that touches a csproj / `Directory.Build.props` / the config files under `.github/license/`, on push to `main` and `vNext`, and weekly Mondays at 06:15 UTC (catches transitive updates we don't control).
+`.github/workflows/license-audit.yaml` runs on every PR that touches a csproj / `Directory.Build.props` / the config files under `.github/license/`, on push to `main`, and weekly Mondays at 06:15 UTC (catches transitive updates we don't control).
 
 Tool: [`dotnet-project-licenses`](https://github.com/tomchavakis/nuget-license) v2.7.1 (a mature fork of `nuget-license` with `--packages-filter` + `--licenseurl-to-license-mappings` support). Enumerates every transitive package under `src/Wolfgang.Etl.DbClient/Wolfgang.Etl.DbClient.csproj`, applies the config below, and fails the run if any *shipped-in-the-runtime* dependency carries a license outside the allowlist. The generated `THIRD-PARTY-NOTICES.md` is uploaded as the `third-party-notices` artifact for 30 days.
 

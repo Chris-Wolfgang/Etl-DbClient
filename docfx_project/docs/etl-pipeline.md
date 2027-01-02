@@ -8,7 +8,7 @@ read from a database, thread rows through operators from
 — another database, JSON, CSV, `Console`, an arbitrary `LoaderBase<T, TProgress>`,
 or an `IAsyncEnumerable<T>` escape hatch.
 
-Added in **v0.7.0**. Requires `Wolfgang.Etl.Abstractions` ≥ 0.26.0.
+Added in **v0.7.0**. The current package requires `Wolfgang.Etl.Abstractions` ≥ 0.29.0.
 
 ## The pattern
 
@@ -124,7 +124,7 @@ using Dapper;   // DynamicParameters
 
 await EtlPipeline
     .Create()
-    .DbExtractor<Invoice>(conn, "SELECT * FROM Invoices WHERE Status = @Status")
+    .DbExtractor<Invoice>(conn, "SELECT * FROM Invoices WHERE Status = @Status ORDER BY Id")
     .Parameters(new DynamicParameters(new { Status = "paid" }))
     .PagingClauseTemplate(PagingClauseTemplates.PostgreSql)
     .ServerOffset(1000)
@@ -135,6 +135,9 @@ await EtlPipeline
 
 When paging is active, the extractor appends `PagingClauseTemplate` to the command
 text and adds `@PageOffset` / `@PageLimit` to the parameter set.
+
+End the query with an `ORDER BY` on a unique key. SQL Server rejects `OFFSET ... FETCH`
+without one, and every other engine may return the rows of each page in a different order.
 
 `PagingClauseTemplate` **must be set** — it defaults to `PagingClauseTemplates.None`.
 Paging syntax is dialect-specific and no portable form exists, so the library does
@@ -209,7 +212,8 @@ await EtlPipeline
 
 For extractor-side totals, wire
 [`TotalCountQuery`](xref:Wolfgang.Etl.DbClient.IDbExtractorBuilder`1.TotalCountQuery*)
-so the extractor can populate `EtlPipelineProgress.TotalRecords`.
+and read the extractor's own progress: the count surfaces as `DbReport.TotalItemCount`.
+`EtlPipelineProgress` carries no total.
 
 ## See also
 

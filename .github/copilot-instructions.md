@@ -43,9 +43,15 @@ changelog/unreleased/                        one changelog fragment per PR (scri
 
 ## Protected files
 
-`.editorconfig`, `Directory.Build.*`, `BannedSymbols.txt`, `*.globalconfig`, `*.ruleset` and
-`.github/workflows/*` are guarded by the `Detect .NET Projects` check: change them in their own
-PR, separate from code changes.
+The `Protected Files Guard` check (`.github/workflows/protected-files.yaml`) fails a PR that
+mixes any of these files with other changes, so change them in their own PR:
+
+- `.github/workflows/*`, `.github/license-audit/*.json`
+- `*.editorconfig`, `*.globalconfig`, `*.ruleset`, `*.DotSettings`
+- `Directory.Build.props`, `Directory.Build.targets`, `BannedSymbols.txt`, `coverlet.runsettings`
+- `.config/dotnet-tools.json`, `.gitleaks.toml`
+- `scripts/build-pr.ps1`, `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`,
+  `scripts/third-party-notices.ps1`
 
 ## Agent Guidelines
 

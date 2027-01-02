@@ -27,7 +27,7 @@ Two more inputs differed per OS and are removed explicitly:
 | `Directory.Build.targets` | `NormalizeGeneratedLineEndings` rewrites the SDK-generated `AssemblyInfo` / `AssemblyAttributes` / `GlobalUsings` sources to LF before `CoreCompile` (packable projects) | The SDK writes them with the OS newline; the PDB hashes and embeds them, so the PDB checksum and the DLL's MVID differed per OS. |
 | `Directory.Build.props` | `Microsoft.NETFramework.ReferenceAssemblies` (build-time only) for `src/` net4x builds | Windows compiled against the installed targeting pack, Linux against this package; the PDB records each reference's MVID. |
 
-`Microsoft.SourceLink.GitHub` (added via `Directory.Build.props`) rewrites source paths in the PDB to `https://raw.githubusercontent.com/Chris-Wolfgang/Etl-DbClient/<sha>/*`. Combined with `ContinuousIntegrationBuild`, this eliminates the runner-machine path variance that would otherwise break reproducibility.
+SourceLink, which the .NET SDK includes and enables by default (no package reference), rewrites source paths in the PDB to `https://raw.githubusercontent.com/Chris-Wolfgang/Etl-DbClient/<sha>/*`. Combined with `ContinuousIntegrationBuild`, this eliminates the runner-machine path variance that would otherwise break reproducibility.
 
 ## Automated verification
 
