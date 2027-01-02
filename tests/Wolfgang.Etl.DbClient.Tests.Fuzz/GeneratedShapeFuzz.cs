@@ -184,7 +184,8 @@ public class GeneratedShapeFuzz
 
 
 
-    // Attribute.GetCustomAttribute casts the result to Attribute[], so that is what this returns.
+    // Attribute.GetCustomAttribute casts the result to Attribute[], so it has to be one.
+    // ReSharper disable once CoVariantArrayConversion
     private static object[] Matching(IEnumerable<Attribute> attributes, Type attributeType) =>
         attributes.Where(attributeType.IsInstanceOfType).ToArray();
 
@@ -204,21 +205,21 @@ public class GeneratedShapeFuzz
 
         public override PropertyInfo[] GetProperties(BindingFlags bindingAttr) => shape
             .Columns
-            .Select(PropertyInfo (column, index) => new ShapeProperty(TableShape.PropertyName(index), Attributes(column)))
+            .Select(PropertyInfo (column, index) => new ShapeProperty(TableShape.PropertyName(index), AttributesOf(column)))
+            .ToArray();
+
+
+
+        private static Attribute[] AttributesOf(ColumnShape column) => new Attribute?[]
+            {
+                column.ColumnName is null ? null : new ColumnAttribute(column.ColumnName),
+                column.IsKey ? new KeyAttribute() : null,
+                column.IsNotMapped ? new NotMappedAttribute() : null,
+                column.Generated is { } generated ? new DatabaseGeneratedAttribute(generated) : null,
+            }
+            .OfType<Attribute>()
             .ToArray();
     }
-
-
-
-    private static Attribute[] Attributes(ColumnShape column) => new Attribute?[]
-        {
-            column.ColumnName is null ? null : new ColumnAttribute(column.ColumnName),
-            column.IsKey ? new KeyAttribute() : null,
-            column.IsNotMapped ? new NotMappedAttribute() : null,
-            column.Generated is { } generated ? new DatabaseGeneratedAttribute(generated) : null,
-        }
-        .OfType<Attribute>()
-        .ToArray();
 
 
 
@@ -241,7 +242,7 @@ public class GeneratedShapeFuzz
 
         public override Type? ReflectedType => null;
 
-        public override object[] GetCustomAttributes(bool inherit) => attributes;
+        public override object[] GetCustomAttributes(bool inherit) => Matching(attributes, typeof(Attribute));
 
         public override object[] GetCustomAttributes(Type attributeType, bool inherit) => Matching(attributes, attributeType);
 

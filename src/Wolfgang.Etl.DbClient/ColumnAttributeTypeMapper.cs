@@ -164,7 +164,7 @@ internal static class ColumnAttributeTypeMapper
 
 
 
-        public SqlMapper.IMemberMap? GetConstructorParameter(ConstructorInfo constructor, string columnName) =>
+        public SqlMapper.IMemberMap GetConstructorParameter(ConstructorInfo constructor, string columnName) =>
             _inner.GetConstructorParameter(constructor, MemberName(columnName));
 
 

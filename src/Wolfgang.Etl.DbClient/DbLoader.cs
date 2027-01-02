@@ -1509,9 +1509,9 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         var dbType = SqlMapper.LookupDbType(property.PropertyType, property.Name, demand: false, out var handler);
 #pragma warning restore CS0618
 
-        // Object means "no mapping", a handler sets the type itself, and a negative value is Dapper's
-        // marker for a list to expand.
-        return handler is null && dbType is >= 0 and not DbType.Object ? dbType : null;
+        // Object means "no mapping", a handler sets the type itself, and a value below AnsiString (the
+        // lowest, 0) is Dapper's marker for a list to expand.
+        return handler is null && dbType is >= DbType.AnsiString and not DbType.Object ? dbType : null;
     }
 
 

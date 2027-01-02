@@ -69,6 +69,7 @@ public class RowMapperParityTests
 
 
     [ExcludeFromCodeCoverage]
+    [UsedImplicitly(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
     public sealed record PositionalColumnRecord([property: Column("first_name")] string FirstName, long Id);
 
 

@@ -88,7 +88,7 @@ public class DbReportTests
     private static void AssertHasTiming(DbReport? report)
     {
         Assert.NotNull(report);
-        Assert.NotNull(report!.StartedAt);
+        Assert.NotNull(report.StartedAt);
         Assert.True(report.ItemsPerSecond > 0);
         Assert.Equal(report.ElapsedMilliseconds, (long)report.Elapsed.TotalMilliseconds);
     }

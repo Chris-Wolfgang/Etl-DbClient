@@ -9,6 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -68,13 +69,36 @@ public class SkipModeAbortedTransactionTests
     [ExcludeFromCodeCoverage]
     private sealed class OwnSqlStateException : DbException
     {
-        internal OwnSqlStateException(string sqlState)
-            : base("provider failure")
+        public OwnSqlStateException()
         {
-            SqlState = sqlState;
         }
 
-        public string SqlState { get; }
+
+
+        public OwnSqlStateException(string message)
+            : base(message)
+        {
+        }
+
+
+
+        public OwnSqlStateException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
+
+
+
+        public OwnSqlStateException(string message, int errorCode)
+            : base(message, errorCode)
+        {
+        }
+
+
+
+        // Read by name, through reflection.
+        [UsedImplicitly]
+        public string SqlState => Message;
     }
 #endif
 
