@@ -150,6 +150,7 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
         catch (TargetInvocationException ex)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException!).Throw();
+            // Stryker disable once Statement : never reached, the line above always throws; the compiler needs it
             throw;
         }
     }

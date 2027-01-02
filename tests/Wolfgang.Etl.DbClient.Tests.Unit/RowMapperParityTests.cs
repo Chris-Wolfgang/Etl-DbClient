@@ -240,6 +240,23 @@ public class RowMapperParityTests
 
 
 
+    [ExcludeFromCodeCoverage]
+    [UsedImplicitly(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
+    public sealed record PlainPositionalRecord(long Id);
+
+
+
+    // Reflection path only: Dapper needs a constructor parameter for every column.
+    [Fact]
+    public async Task Strict_mapping_ignores_an_extra_column_on_a_positional_record_without_Column_attributes()
+    {
+        var rows = await WithStrictMappingAsync(() => ExtractAsync<PlainPositionalRecord>("SELECT 7 AS Id, 1 AS Extra", forceReflection: true));
+
+        Assert.Equal([new PlainPositionalRecord(7)], rows);
+    }
+
+
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

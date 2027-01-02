@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
+using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -83,6 +85,47 @@ public class SqlTextScanningTests
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => LoadThreeRowsAsync(connection, commandText));
 
         Assert.Contains("to contain 'VALUES (template)'", ex.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [ExcludeFromCodeCoverage]
+    [UsedImplicitly(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
+    private sealed class ValuesRecord
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string Values { get; set; } = string.Empty;
+    }
+
+
+
+    // A dry run parses the statement and executes nothing, so the text only has to be readable, not
+    // valid for SQLite. Misreading it raises the missing-VALUES or the template error.
+    [Theory]
+    [InlineData("INSERT INTO a-b VALUES (@Name)")]
+    [InlineData("INSERT INTO a/b VALUES (@Name)")]
+    [InlineData("INSERT INTO t (Name)\n-- don't\nVALUES (@Name)")]
+    [InlineData("INSERT INTO t /* a *//* don't */ VALUES (@Name)")]
+    [InlineData("INSERT INTO [a][don't] VALUES (@Name)")]
+    [InlineData("INSERT INTO \"t\"VALUES (@Name)")]
+    [InlineData("INSERT INTO [t]VALUES (@Name)")]
+    [InlineData("INSERT INTO `t`VALUES (@Name)")]
+    [InlineData("INSERT INTO t VALUES (@Name, _VALUES(1))")]
+    [InlineData("INSERT INTO t VALUES (@Name, @VALUES, (1))")]
+    [InlineData("INSERT INTO t VALUES (@Name, :VALUES(1))")]
+    [InlineData("INSERT INTO t VALUES (@Name, ?VALUES(1))")]
+    [InlineData("INSERT INTO t VALUES (@Name, $VALUES(1))")]
+    [InlineData("INSERT INTO t VALUES (@Name, #VALUES(1))")]
+    [InlineData("INSERT INTO t VALUES (@Name, x.VALUES(1))")]
+    public async Task A_multi_row_INSERT_reads_its_VALUES_clause_past_this_text(string commandText)
+    {
+        using var connection = TestDb.CreateConnection();
+        var sut = new DbLoader<ValuesRecord>(connection, commandText, new DbLoaderOptions { InsertBatchSize = 2, IsDryRun = true });
+
+        await sut.LoadAsync(new[] { new ValuesRecord() }.ToAsyncEnumerable());
+
+        Assert.Equal(1, sut.CurrentItemCount);
     }
 
 

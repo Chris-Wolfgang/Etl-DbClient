@@ -185,6 +185,44 @@ public class ParameterBindingParityTests
 
 
 
+    // Mapped for this test only: Dapper's type map is process-wide.
+    [UsedImplicitly(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
+    public enum AnsiCode
+    {
+        None,
+    }
+
+
+
+    [ExcludeFromCodeCoverage]
+    [UsedImplicitly(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
+    public sealed class TypedRecord
+    {
+        public byte[]? Binary { get; set; }
+
+        public AnsiCode? Ansi { get; set; }
+
+        public object? Untyped { get; set; }
+
+        public List<int>? List { get; set; }
+    }
+
+
+
+    [Theory]
+    [InlineData(nameof(TypedRecord.Binary), DbType.Binary)]
+    [InlineData(nameof(TypedRecord.Ansi), DbType.AnsiString)]
+    [InlineData(nameof(TypedRecord.Untyped), null)]
+    [InlineData(nameof(TypedRecord.List), null)]
+    public void The_type_of_a_null_comes_from_Dappers_type_map(string property, DbType? expected)
+    {
+        SqlMapper.AddTypeMap(typeof(AnsiCode), DbType.AnsiString);
+
+        Assert.Equal(expected, DbLoader<TypedRecord>.GetNullDbType(typeof(TypedRecord).GetProperty(property)!));
+    }
+
+
+
     [Theory]
     [InlineData(1, false)]
     [InlineData(1, true)]

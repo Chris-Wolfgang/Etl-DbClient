@@ -1268,10 +1268,11 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
 
     // Characters that, next to VALUES, mean it is part of a longer name rather than the keyword:
-    // identifier characters, parameter prefixes, member access and identifier quotes.
+    // identifier characters, parameter prefixes and member access. A quote character is not one: the
+    // scan has already passed over the quoted name it belongs to.
     private static bool IsIdentifierPart(char c)
     {
-        return char.IsLetterOrDigit(c) || c is '_' or '@' or ':' or '?' or '$' or '#' or '.' or '"' or '[' or ']' or '`';
+        return char.IsLetterOrDigit(c) || c is '_' or '@' or ':' or '?' or '$' or '#' or '.';
     }
 
 
@@ -1503,15 +1504,15 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     /// of its own, and SqlClient then assumes <c>nvarchar</c>, which SQL Server will not convert to
     /// <c>varbinary</c>.
     /// </summary>
-    private static DbType? GetNullDbType(System.Reflection.PropertyInfo property)
+    internal static DbType? GetNullDbType(System.Reflection.PropertyInfo property)
     {
 #pragma warning disable CS0618 // Dapper marks the lookup as internal plumbing, but it is the only way to see its type map, AddTypeMap calls included.
-        var dbType = SqlMapper.LookupDbType(property.PropertyType, property.Name, demand: false, out var handler);
+        var dbType = SqlMapper.LookupDbType(property.PropertyType, property.Name, demand: false, out _);
 #pragma warning restore CS0618
 
-        // Object means "no mapping", a handler sets the type itself, and a value below AnsiString (the
-        // lowest, 0) is Dapper's marker for a list to expand.
-        return handler is null && dbType is >= DbType.AnsiString and not DbType.Object ? dbType : null;
+        // Object means "no mapping" or a type handler, which sets the type itself. A value below
+        // AnsiString (the lowest, 0) is Dapper's marker for a list to expand.
+        return dbType is >= DbType.AnsiString and not DbType.Object ? dbType : null;
     }
 
 
@@ -1535,6 +1536,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         internal void AddTo(DynamicParameters parameters, string name, TRecord record)
         {
             var value = _getter(record);
+            // Stryker disable once Conditional : Dapper looks a non-null value up in the same type map, so passing the type there too changes nothing
             parameters.Add(name, value, value is null ? _nullDbType : null);
         }
     }

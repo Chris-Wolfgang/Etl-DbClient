@@ -169,6 +169,40 @@ public class SkipAndMaximumItemCountTests
 
 
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(10)]
+    public async Task The_loader_disposes_its_source_whether_it_stops_at_the_limit_or_reads_to_the_end(int maximumItemCount)
+    {
+        using var connection = TestDb.CreateContractLoaderConnection();
+        var disposed = 0;
+        var sut = new DbLoader<ContractRecord>(connection, InsertSql, new DbLoaderOptions { MaximumItemCount = maximumItemCount });
+
+        await sut.LoadAsync(RowsWithCleanup(() => disposed++));
+
+        Assert.Equal(1, disposed);
+    }
+
+
+
+    private static async IAsyncEnumerable<ContractRecord> RowsWithCleanup(Action onDispose)
+    {
+        try
+        {
+            for (var i = 1; i <= 3; i++)
+            {
+                yield return new ContractRecord { Name = "n" + i, Value = i };
+                await Task.Yield();
+            }
+        }
+        finally
+        {
+            onDispose();
+        }
+    }
+
+
+
     private static async IAsyncEnumerable<ContractRecord> Rows(int count, Action onPull)
     {
         for (var i = 1; i <= count; i++)

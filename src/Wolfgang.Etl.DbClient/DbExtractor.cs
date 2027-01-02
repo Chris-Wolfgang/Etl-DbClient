@@ -293,6 +293,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
 
         // Defensive copy — see the field-level comment on _parameters.
         _parameters = new Dictionary<string, object>(parameters, StringComparer.Ordinal);
+        // Stryker disable once Conditional : the set binds plain values through the same DynamicParameters, so either branch sends the same parameters and this only avoids a wrapper
         _dynamicParameters = EtlParameterSet.IsNeededFor(_parameters)
             ? new EtlParameterSet(_parameters)
             : new DynamicParameters(_parameters);
