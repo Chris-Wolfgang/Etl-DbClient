@@ -123,6 +123,31 @@ public class OwnedConnectionLifecycleTests
 
 
     [Fact]
+    public async Task CountAsync_during_an_extract_leaves_the_extract_its_own_connection()
+    {
+        var factory = new StrictFactory();
+        var sut = new DbExtractor<PersonRecord>
+        (
+            factory,
+            "Data Source=:memory:",
+            "SELECT 1 AS id, 'x' AS first_name, 'y' AS last_name, 30 AS age UNION ALL SELECT 2, 'z', 'w', 31",
+            options: null
+        );
+        var counts = new List<int>();
+
+        await foreach (var _ in sut.ExtractAsync())
+        {
+            counts.Add(await sut.CountAsync());
+        }
+
+        Assert.Equal([2, 2], counts);
+        Assert.Equal(3, factory.Created.Count);
+        Assert.All(factory.Created, c => Assert.True(c.IsDisposed));
+    }
+
+
+
+    [Fact]
     public async Task ExtractAsync_twice_on_an_owned_connection_uses_a_fresh_connection_each_time()
     {
         var factory = new StrictFactory();

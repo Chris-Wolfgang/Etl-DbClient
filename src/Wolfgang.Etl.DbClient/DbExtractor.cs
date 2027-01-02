@@ -797,7 +797,8 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     /// progress counters. Safe to call any number of times before or after an
     /// <c>ExtractAsync</c>. Do not call it while an extract is still running on the same
     /// connection: a caller-supplied connection has an open data reader then, which providers
-    /// without multiple active result sets reject.
+    /// without multiple active result sets reject. On the owned-connection path the count opens a
+    /// connection of its own, so it does not disturb a running extract.
     /// </para>
     /// <para>
     /// Opens the connection on the owned-connection ctor path before running
@@ -807,8 +808,14 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
     public async Task<int> CountAsync(CancellationToken cancellationToken = default)
     {
         var query = TotalCountQuery ?? DefaultTotalCountQuery;
+
+        // The built-in query reads the field, so on the owned path the count's own connection has to
+        // be in it while the query runs. Put back what was there: an extract may still be reading
+        // from it.
+        var previous = _connection;
         RenewOwnedConnectionIfUsed();
-        var needsOpen = (_ownsConnection || ManageConnection) && _connection.State != ConnectionState.Open;
+        var connection = _connection;
+        var needsOpen = (_ownsConnection || ManageConnection) && connection.State != ConnectionState.Open;
 
         if (!needsOpen)
         {
@@ -821,29 +828,31 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             // Opened inside the try so a failed open still disposes the connection this
             // extractor created.
             // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-            await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
             // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
             return await query(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
+            _connection = previous;
+
             if (_ownsConnection)
             {
 #if NET5_0_OR_GREATER
                 // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-                await _connection.DisposeAsync().ConfigureAwait(false);
+                await connection.DisposeAsync().ConfigureAwait(false);
 #else
-                _connection.Dispose();
+                connection.Dispose();
 #endif
             }
             else
             {
 #if NET5_0_OR_GREATER
                 // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
-                await _connection.CloseAsync().ConfigureAwait(false);
+                await connection.CloseAsync().ConfigureAwait(false);
 #else
-                _connection.Close();
+                connection.Close();
                 await Task.CompletedTask.ConfigureAwait(false);
 #endif
             }
@@ -880,6 +889,10 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
 #pragma warning restore MA0051
     {
         RenewOwnedConnectionIfUsed();
+
+        // Held in a local for the whole run: CountAsync swaps the field while it counts, and this run
+        // must release the connection it opened.
+        var connection = _connection;
         _stopwatch.Restart();
         _totalItemCount = null;
         LogExtractionStarted();
@@ -897,15 +910,15 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
         {
             // Opened inside the try so a failed open (bad host, cancelled) still disposes the
             // connection this extractor created.
-            if ((_ownsConnection || ManageConnection) && _connection.State != ConnectionState.Open)
+            if ((_ownsConnection || ManageConnection) && connection.State != ConnectionState.Open)
             {
-                await _connection.OpenAsync(token).ConfigureAwait(false);
+                await connection.OpenAsync(token).ConfigureAwait(false);
                 openedHere = true;
             }
 
             if (ValidateSchemaOnStart)
             {
-                await DbSchemaValidator.ValidateAsync<TRecord>(_connection, _transaction, token).ConfigureAwait(false);
+                await DbSchemaValidator.ValidateAsync<TRecord>(connection, _transaction, token).ConfigureAwait(false);
             }
 
             ApplyServerPaging(_commandText, Parameters ?? _dynamicParameters, out var commandText, out var param);
@@ -931,7 +944,7 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             // cursor alive across a caught mapping failure, so Skip actually
             // skips-and-continues.
             var command = new CommandDefinition(commandText, param, _transaction, CommandTimeoutSeconds, CommandType, cancellationToken: token);
-            var reader = await _connection.ExecuteReaderAsync(command).ConfigureAwait(false);
+            var reader = await connection.ExecuteReaderAsync(command).ConfigureAwait(false);
             dataReader = reader;
             var parseRow = CreateRowParser(reader);
 
@@ -1015,18 +1028,18 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             if (_ownsConnection)
             {
 #if NET5_0_OR_GREATER
-                await _connection.DisposeAsync().ConfigureAwait(false);
+                await connection.DisposeAsync().ConfigureAwait(false);
 #else
-                _connection.Dispose();
+                connection.Dispose();
 #endif
             }
             else if (openedHere)
             {
                 // ManageConnection path — close (do NOT dispose; caller owns it).
 #if NET5_0_OR_GREATER
-                await _connection.CloseAsync().ConfigureAwait(false);
+                await connection.CloseAsync().ConfigureAwait(false);
 #else
-                _connection.Close();
+                connection.Close();
                 await Task.CompletedTask.ConfigureAwait(false);
 #endif
             }
