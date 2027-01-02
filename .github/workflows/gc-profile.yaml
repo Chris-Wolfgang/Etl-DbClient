@@ -1,7 +1,7 @@
 # Sustained-load GC / allocation profiling.
 #
 # Runs the Wolfgang.Etl.DbClient library through a 10-minute extract +
-# load loop under `dotnet-counters` + `dotnet-trace`, so we can measure
+# load loop under `dotnet-counters`, so we can measure
 # gen0/1/2 promotion, LOH pressure, finalizer-queue depth, and thread-
 # pool starvation under a real ETL pattern rather than the micro-scale
 # BDN benchmarks give us.
@@ -52,10 +52,9 @@ jobs:
             10.0.x
             11.0.x
 
-      - name: Install dotnet-counters + dotnet-trace
-        run: |
-          dotnet tool install --global dotnet-counters
-          dotnet tool install --global dotnet-trace
+      - name: Restore CI tools (dotnet-counters)
+        # Pinned in .config/dotnet-tools.json (a protected file); never installed unversioned.
+        run: dotnet tool restore
 
       - name: Restore + Build workload (Release)
         run: |
@@ -75,8 +74,10 @@ jobs:
           # Launch the workload in the background so dotnet-counters can
           # attach by PID. The workload's stdout is captured to
           # reports/workload.log for offline inspection.
-          dotnet run --no-build --project tools/GcProfileWorkload \
-            --configuration Release \
+          # The built DLL, not `dotnet run`: `dotnet run` starts the workload
+          # as a child process, so $! would be the idle CLI and the counters
+          # would profile that.
+          dotnet tools/GcProfileWorkload/bin/Release/net10.0/GcProfileWorkload.dll \
             > reports/workload.log 2>&1 &
           workload_pid=$!
           echo "Workload PID: $workload_pid"
@@ -87,7 +88,7 @@ jobs:
           # Capture the CLR runtime counters continuously to a CSV.
           # Runs for the workload's duration + a small trailing window;
           # kill it explicitly at the end so the CSV is finalised.
-          dotnet-counters collect \
+          dotnet tool run dotnet-counters -- collect \
             --process-id "$workload_pid" \
             --refresh-interval 5 \
             --format csv \
@@ -95,12 +96,22 @@ jobs:
             --counters System.Runtime &
           counters_pid=$!
 
-          wait "$workload_pid" || echo "Workload exit code: $?"
+          workload_rc=0
+          wait "$workload_pid" || workload_rc=$?
           echo "Workload done, stopping counters"
           kill "$counters_pid" 2>/dev/null || true
           wait "$counters_pid" 2>/dev/null || true
 
           echo "workload_log=reports/workload.log" >> "$GITHUB_OUTPUT"
+
+          if [ "$workload_rc" -ne 0 ]; then
+            echo "::error::The workload exited with code $workload_rc; see reports/workload.log."
+            exit 1
+          fi
+          if [ ! -s reports/counters.csv ]; then
+            echo "::error::dotnet-counters recorded nothing."
+            exit 1
+          fi
 
       - name: Summarise into Step Summary
         if: always()

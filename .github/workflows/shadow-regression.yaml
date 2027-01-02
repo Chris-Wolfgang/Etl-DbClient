@@ -113,11 +113,21 @@ jobs:
           set -euo pipefail
           url="https://chris-wolfgang.github.io/Etl-DbClient/dev/shadow/${BASELINE_OS}.json"
           echo "Fetching baseline from ${url}"
-          if curl -fsSL "${url}" -o reports/baseline.json; then
+          # Only a 404 means "no baseline yet". Anything else (5xx, timeout, DNS) leaves the gate
+          # with nothing to compare, which must not look like a pass.
+          status=$(curl -sSL --retry 3 --retry-all-errors -o reports/baseline.json -w '%{http_code}' "${url}") || {
+            echo "::error::Could not fetch the baseline from ${url} (curl failed, last HTTP status ${status:-none})."
+            exit 1
+          }
+          if [ "$status" = "200" ]; then
             echo "baseline_present=true" >> "$GITHUB_OUTPUT"
             echo "=== baseline.json ==="
             cat reports/baseline.json
+          elif [ "$status" != "404" ]; then
+            echo "::error::Could not fetch the baseline from ${url} (HTTP ${status})."
+            exit 1
           else
+            rm -f reports/baseline.json
             echo "::notice::No baseline recorded on gh-pages yet for ${BASELINE_OS}. The regression gate is a no-op until shadow-baseline.yaml has written one; skip is expected on the first PR."
             echo "baseline_present=false" >> "$GITHUB_OUTPUT"
           fi
@@ -210,11 +220,15 @@ jobs:
 
           rows = []
           any_regress = False
+          compared = 0
+          missing = []
           for m, (direction, thresh, abs_floor, gate) in rules.items():
               b = base.get(m)
               c = cur.get(m)
               if b is None or c is None:
                   rows.append((m, "-", "-", "-", "missing"))
+                  if gate:
+                      missing.append(m)
                   continue
               # Skip zero-baseline rules for gen1/gen2 (noise on tiny values).
               if b == 0:
@@ -222,6 +236,7 @@ jobs:
                   continue
               delta = (c - b) / b if direction == "up" else (b - c) / b
               abs_delta = c - b
+              compared += gate
               limit = thresh
               status = "ok"
               if delta > limit and (abs_floor is None or abs(abs_delta) >= abs_floor):
@@ -242,6 +257,12 @@ jobs:
           print("-" * 78)
           for m, b, c, d, s in rows:
               print(f"{m:<20} {str(b):>15} {str(c):>15} {str(d):>10}  {s}")
+
+          # A gated metric that is gone (renamed, no longer emitted) was not checked.
+          if missing:
+              sys.exit(f"::error::Gated metric(s) missing from the baseline or the current run: {', '.join(missing)}.")
+          if not compared:
+              sys.exit("::error::No gated metric was compared.")
 
           if any_regress:
               print("::error::One or more metrics regressed beyond threshold.")

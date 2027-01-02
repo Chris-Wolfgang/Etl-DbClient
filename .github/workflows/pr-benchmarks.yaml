@@ -27,7 +27,6 @@ on:
       - "benchmarks/**"
       - "Directory.Build.props"
       - ".github/workflows/pr-benchmarks.yaml"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,7 +34,7 @@ permissions:
 concurrency:
   # A push to the PR should replace an in-flight benchmark run —
   # per-PR data doesn't need to accumulate.
-  group: pr-benchmarks-${{ github.event.pull_request.number || github.ref }}
+  group: pr-benchmarks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -75,14 +74,16 @@ jobs:
         # would inject. zizmor flags this as template-injection.
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          # Merge-base: the last commit both HEAD and the target branch
-          # share. Comparing against merge-base (not `base~1`) means we
-          # compare only the PR's own commits, not accidental rebases /
-          # base movement.
-          git fetch origin "$BASE_REF" --depth=100
-          mb=$(git merge-base "origin/$BASE_REF" HEAD)
+          # Merge-base: the last commit both the PR head and the target
+          # branch share, so the delta holds only the PR's own commits.
+          # HEAD_SHA, not HEAD: the checkout is GitHub's merge commit, whose
+          # merge-base with the target branch is that branch's tip, and a PR
+          # behind it would show the branch's own changes inverted.
+          git fetch origin "$BASE_REF"
+          mb=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")
           echo "Base merge-base SHA: $mb"
           git checkout "$mb"
           mkdir -p bench/base
@@ -117,7 +118,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # BDN emits one *-report.json per benchmark class under
+          # `--exporters json` makes BDN write one
+          # *-report-full-compressed.json per benchmark class under
           # <artifacts>/results/. Merge the class-level reports into a
           # single (name, meanNs, allocBytes) map per side, then diff.
           python3 - <<'PY' > delta.md
@@ -125,7 +127,7 @@ jobs:
 
           def load(root):
               out = {}
-              for path in glob.glob(f"{root}/results/*-report.json"):
+              for path in glob.glob(f"{root}/results/*-report-full-compressed.json"):
                   with open(path, encoding="utf-8") as fp:
                       d = json.load(fp)
                   for b in d.get("Benchmarks", []):
@@ -141,6 +143,12 @@ jobs:
 
           base = load("bench/base")
           head = load("bench/head")
+
+          # Both sides just ran the same benchmarks, so an empty one means the
+          # reports were not found or not written, not that nothing changed.
+          for side, results in (("base", base), ("head", head)):
+              if not results:
+                  sys.exit(f"::error::No benchmark results loaded for {side}.")
 
           all_names = sorted(set(base) | set(head))
 
@@ -186,15 +194,12 @@ jobs:
           print("<!-- pr-benchmarks-delta -->")
           print("## PR benchmark delta")
           print()
-          if not rows:
-              print("_No benchmarks ran on either side._")
-          else:
-              print("| Benchmark | Base mean | HEAD mean | Δ mean | Base alloc | HEAD alloc | Δ alloc |")
-              print("|---|---|---|---|---|---|---|")
-              for r in rows:
-                  print("| " + " | ".join([esc(short(r[0]))] + [esc(x) for x in r[1:]]) + " |")
-              print()
-              print("_Job: Short (fast, ~5% variance). Filter: `*ColumnAttributeTypeMapper*|*DbCommandBuilder*` — DB-free benchmarks only. Gate mode: informational; see `#154` for threshold-gate follow-up._")
+          print("| Benchmark | Base mean | HEAD mean | Δ mean | Base alloc | HEAD alloc | Δ alloc |")
+          print("|---|---|---|---|---|---|---|")
+          for r in rows:
+              print("| " + " | ".join([esc(short(r[0]))] + [esc(x) for x in r[1:]]) + " |")
+          print()
+          print("_Job: Short (fast, ~5% variance). Filter: `*ColumnAttributeTypeMapper*|*DbCommandBuilder*` — DB-free benchmarks only. Gate mode: informational; see `#154` for threshold-gate follow-up._")
           PY
           echo "---delta.md---"
           cat delta.md
