@@ -55,6 +55,9 @@ jobs:
       - name: Run Coyote concurrency suite
         # Iteration count is read from an env var at test time; runtime-
         # configurable without a rebuild.
+        # Explicit bash runs with pipefail; the implicit default does not, and
+        # the step would then take tee's exit code instead of dotnet test's.
+        shell: bash
         env:
           COYOTE_ITERATIONS: ${{ inputs.iterations || '10000' }}
         run: |
@@ -67,6 +70,11 @@ jobs:
             --logger "trx;LogFileName=concurrency.trx" \
             --results-directory reports/ \
             2>&1 | tee reports/concurrency.log
+          # dotnet test exits 0 when the filter matches nothing.
+          if ! grep -qiE "total( tests)?:[[:space:]]*[1-9][0-9]*" reports/concurrency.log; then
+            echo "::error::Zero concurrency tests ran - does any test still carry Category=Concurrency?"
+            exit 1
+          fi
 
       - name: Upload concurrency reports
         if: always()
