@@ -21,6 +21,10 @@
 .PARAMETER SkipSecurity
     Skip DevSkim and gitleaks scans.
 
+.PARAMETER SkipIntegration
+    Skip the per-database integration tests that need Docker. Step 2 still runs the
+    integration project once per framework, as Stage 1 of pr.yaml does.
+
 .PARAMETER CoverageThreshold
     Minimum line coverage for PRODUCTION assemblies (anything under src/).
     Defaults to 95. Mirrors CODECOV_MINIMUM in pr.yaml.
@@ -35,10 +39,12 @@
     pwsh ./scripts/build-pr.ps1 -SkipSecurity
     pwsh ./scripts/build-pr.ps1 -CoverageThreshold 80
 #>
+[CmdletBinding()]
 param(
     [switch]$SkipTests,
     [switch]$SkipCoverage,
     [switch]$SkipSecurity,
+    [switch]$SkipIntegration,
     [int]$CoverageThreshold = 95,
     [int]$TestCoverageThreshold = 100
 )
@@ -102,6 +108,7 @@ else {
 # ============================================================================
 if (-not $SkipTests -and $failed.Count -eq 0) {
     Write-Step "Step 2: Run Tests (all target frameworks)"
+    $expectsCoverage = $false
 
     # Results from an earlier run would be merged into this run's coverage report and could
     # hide or invent misses; start every run from a clean slate.
@@ -168,25 +175,35 @@ if (-not $SkipTests -and $failed.Count -eq 0) {
             # fixture under tests/ has nothing for the test adapter to execute and
             # would trip the zero-tests guard below. IsTestProject comes from
             # Microsoft.NET.Test.Sdk's props, imported per TFM after restore, so
-            # check it per framework and fall back to the PackageReference itself
-            # (mirrors scripts/tfm-parity.ps1).
+            # check it per framework and fall back to the PackageReference itself.
+            # Only an explicit <IsTestProject>false</IsTestProject> opts a project
+            # out (mirrors pr.yaml).
             $isTestProject = $false
+            $optedOut = $false
             foreach ($fw in $frameworks) {
                 $isTest = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>$null |
                     Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
-                if (("$isTest" -replace '^IsTestProject[=:]\s*', '').Trim() -ieq 'true') { $isTestProject = $true; break }
+                $isTest = ("$isTest" -replace '^IsTestProject[=:]\s*', '').Trim()
+                if ($isTest -ieq 'true') { $isTestProject = $true; break }
+                if ($isTest -ieq 'false') { $optedOut = $true; break }
                 $refs = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getItem:PackageReference 2>$null | Out-String)
                 if ($refs.Trim() -and ((ConvertFrom-Json $refs).Items.PackageReference | Where-Object { $_.Identity -ieq 'Microsoft.NET.Test.Sdk' })) { $isTestProject = $true; break }
             }
-            if (-not $isTestProject) {
-                Write-Host "  Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) — skipping dotnet test" -ForegroundColor Yellow
+            if ($optedOut) {
+                Write-Host "  Opted out of dotnet test (<IsTestProject>false</IsTestProject>) — skipping" -ForegroundColor Yellow
                 continue
+            }
+            if (-not $isTestProject) {
+                Write-Fail "  Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) and no explicit <IsTestProject>false</IsTestProject>"
+                $failed += "Tests ($($testProj.BaseName): not a test project)"
+                break
             }
 
             Write-Host "  Frameworks: $($frameworks -join ', ')"
 
             foreach ($fw in $frameworks) {
                 Write-Host "  Testing: $fw" -ForegroundColor Yellow
+                $expectsCoverage = $expectsCoverage -or $fw -match '^net([5-9]|[1-9][0-9]+)\.'
 
                 $testArgs = @(
                     $testProj.FullName,
@@ -242,7 +259,12 @@ if (-not $SkipTests -and -not $SkipCoverage -and $failed.Count -eq 0) {
 
     $coverageFiles = Get-ChildItem -Path TestResults -Recurse -Filter coverage.cobertura.xml -ErrorAction SilentlyContinue
 
-    if (-not $coverageFiles) {
+    if (-not $coverageFiles -and $expectsCoverage) {
+        # Mirrors pr.yaml: tests ran, so the absence of coverage means collection broke.
+        Write-Fail "Tests ran but produced no coverage files - the coverage gate cannot be evaluated."
+        $failed += "Coverage"
+    }
+    elseif (-not $coverageFiles) {
         Write-Host "No coverage files found — skipping"
     }
     else {
@@ -418,40 +440,45 @@ if (-not $SkipSecurity) {
     # A global `devskim` lookup used to fail silently when ~/.dotnet/tools was not on
     # PATH: analyze never ran, no results file was written, and the step reported
     # "No security issues found". Any failure to run is now a failure.
+    $devskimSarif = 'devskim-results.sarif'
     $devskimRan = $false
     if (Restore-LocalTools) {
         dotnet devskim analyze `
             --source-code . `
-            --file-format text `
-            --output-file devskim-results.txt `
+            --file-format sarif `
+            --output-file $devskimSarif `
             --ignore-rule-ids DS176209 `
-            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**"
+            --ignore-globs "**/bin/**,**/obj/**,**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/url-license-mappings.json,**/.github/workflows/benchmarks.yaml"
         # Mirror pr.yaml, where a non-zero exit fails the DevSkim step.
         $devskimExit = $LASTEXITCODE
         $devskimRan = ($devskimExit -eq 0)
     }
 
     if (-not $devskimRan) {
-        if (Test-Path "devskim-results.txt") { Get-Content "devskim-results.txt" -Raw | Write-Host }
         Write-Fail "DevSkim did not complete successfully (exit code $devskimExit)"
         $failed += "DevSkim"
-        Remove-Item "devskim-results.txt" -ErrorAction SilentlyContinue
     }
-    elseif (Test-Path "devskim-results.txt") {
-        $results = Get-Content "devskim-results.txt" -Raw
-        if ($results -and $results -match '(?i)(error|critical|high)') {
-            Write-Host $results
-            Write-Fail "DevSkim found security issues"
+    elseif (-not (Test-Path $devskimSarif)) {
+        Write-Fail "DevSkim wrote no SARIF - the scan cannot be evaluated"
+        $failed += "DevSkim"
+    }
+    else {
+        # Any finding fails, whatever its severity, as in pr.yaml. An unreadable file throws.
+        $findings = @((Get-Content $devskimSarif -Raw | ConvertFrom-Json).runs | ForEach-Object { $_.results } | Where-Object { $_ })
+        foreach ($finding in $findings) {
+            $location = $finding.locations[0].physicalLocation
+            Write-Host "  $($finding.ruleId) [$($finding.level)] $($location.artifactLocation.uri):$($location.region.startLine) $($finding.message.text)"
+        }
+
+        if ($findings.Count -gt 0) {
+            Write-Fail "DevSkim reported $($findings.Count) finding(s)"
             $failed += "DevSkim"
         }
         else {
-            Write-Pass "No critical security issues found"
+            Write-Pass "DevSkim reported no findings"
         }
-        Remove-Item "devskim-results.txt" -ErrorAction SilentlyContinue
     }
-    else {
-        Write-Pass "No security issues found"
-    }
+    Remove-Item $devskimSarif -ErrorAction SilentlyContinue
 }
 
 # ============================================================================
