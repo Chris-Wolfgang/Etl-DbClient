@@ -75,7 +75,8 @@ public sealed record DbExtractorOptions : ExtractorOptions
 
 
     /// <summary>
-    /// Gets a value indicating whether the result-set schema is validated before the first row.
+    /// Gets a value indicating whether the record's <c>[Table]</c> and <c>[Column]</c> mapping is
+    /// checked against the database table before the first row. The command text is not checked.
     /// Defaults to <see langword="false"/>.
     /// </summary>
     public bool ValidateSchemaOnStart { get; init; }

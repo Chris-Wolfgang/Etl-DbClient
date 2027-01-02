@@ -9,8 +9,8 @@ namespace Wolfgang.Etl.DbClient;
 /// </summary>
 /// <remarks>
 /// Supply instances as values in the <c>IDictionary&lt;string, object&gt;</c> passed to a
-/// <see cref="DbExtractor{TRecord}"/> or <see cref="DbLoader{TRecord}"/> constructor. A dictionary
-/// entry whose value is not an <see cref="EtlParameter"/> (and not a
+/// <see cref="DbExtractor{TRecord}"/> constructor. (<see cref="DbLoader{TRecord}"/> binds its
+/// parameters from the record and takes no dictionary.) A dictionary entry whose value is not an <see cref="EtlParameter"/> (and not a
 /// <see cref="System.Data.Common.DbParameter"/>) is treated as a plain input value, exactly as before.
 /// <para>
 /// This type exists so that direction, <see cref="System.Data.DbType"/> and size can be expressed
@@ -42,8 +42,8 @@ public abstract class EtlParameter
     /// </summary>
     /// <remarks>
     /// Not every provider supports every direction, and the check happens when this parameter is
-    /// mapped onto a provider parameter — that is, when extraction or loading runs, not when this
-    /// object is constructed. Microsoft.Data.Sqlite, for example, rejects
+    /// mapped onto a provider parameter — that is, when extraction runs, not when this object is
+    /// constructed. Microsoft.Data.Sqlite, for example, rejects
     /// <see cref="ParameterDirection.Output"/> outright.
     /// </remarks>
     public ParameterDirection Direction { get; init; } = ParameterDirection.Input;

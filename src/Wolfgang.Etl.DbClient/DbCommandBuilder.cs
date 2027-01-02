@@ -33,9 +33,9 @@ internal static class DbCommandBuilder
 
 
     /// <summary>
-    /// Generates an INSERT statement for every mapped column except store-generated keys
-    /// (<see cref="KeyAttribute"/> combined with <c>[DatabaseGenerated(Identity)]</c>).
-    /// Non-identity keys are included, since they are user-assigned values.
+    /// Generates an INSERT statement for every mapped column except the ones the database generates
+    /// (<c>[DatabaseGenerated(Identity)]</c> or <c>[DatabaseGenerated(Computed)]</c>, key or not).
+    /// Other keys are included, since they are user-assigned values.
     /// Requires <see cref="TableAttribute"/> on the type.
     /// </summary>
     /// <exception cref="InvalidOperationException">

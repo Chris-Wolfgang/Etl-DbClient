@@ -555,7 +555,7 @@ public class DbLoaderMutationContractTests
         // Two skipped items plus the first failure: the third item from the source.
         Assert.Equal
         (
-            "DbLoader.MaxErrorCount (1) exceeded. Last failure on item index 3; see inner exception.",
+            "DbLoader.MaxErrorCount (1) reached. Last failure on item index 3; see inner exception.",
             ex.Message
         );
     }

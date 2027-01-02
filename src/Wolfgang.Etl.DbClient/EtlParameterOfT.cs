@@ -19,8 +19,8 @@ namespace Wolfgang.Etl.DbClient;
 ///     Direction = System.Data.ParameterDirection.Output
 /// };
 ///
-/// // Supply them as dictionary values to a DbExtractor or DbLoader constructor,
-/// // alongside plain values, which continue to bind as inputs.
+/// // Supply them as dictionary values to a DbExtractor constructor, alongside plain
+/// // values, which continue to bind as inputs.
 /// var parameters = new System.Collections.Generic.Dictionary&lt;string, object&gt;
 /// {
 ///     ["@CustomerId"] = id,

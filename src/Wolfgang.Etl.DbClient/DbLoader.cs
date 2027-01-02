@@ -2016,7 +2016,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             {
                 throw new InvalidOperationException
                 (
-                    $"DbLoader.MaxErrorCount ({_maxErrorCount}) exceeded. " +
+                    $"DbLoader.MaxErrorCount ({_maxErrorCount}) reached. " +
                     $"Last failure on item index {itemIndex}; see inner exception.",
                     ex
                 );
