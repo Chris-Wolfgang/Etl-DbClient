@@ -9,7 +9,10 @@ permissions:
   contents: read  # Default to read-only; individual jobs declare write where required
 
 env:
-  CODECOV_MINIMUM: 90
+  # The same floors, settings and test-assembly rule as Stage 2 of pr.yaml, which also runs on
+  # Windows without the integration suite: a tag must not publish what no PR could merge.
+  CODECOV_MINIMUM: 95
+  CODECOV_TEST_MINIMUM: 100
 
 concurrency:
   # Serialize releases so a duplicate / re-published Release event can't run two
@@ -231,6 +234,7 @@ jobs:
                   --no-build `
                   --no-restore `
                   --collect:"XPlat Code Coverage" `
+                  --settings coverlet.runsettings `
                   --results-directory "./TestResults" `
                   --logger "console;verbosity=minimal"
                 
@@ -252,6 +256,7 @@ jobs:
                   --no-build `
                   --no-restore `
                   --collect:"XPlat Code Coverage" `
+                  --settings coverlet.runsettings `
                   --results-directory "./TestResults" `
                   --logger "console;verbosity=minimal"
               } else {
@@ -285,7 +290,7 @@ jobs:
           $coverageFiles = Get-ChildItem -Path "TestResults" -Recurse -Filter "coverage.cobertura.xml" -ErrorAction SilentlyContinue
           
           if ($coverageFiles.Count -eq 0) {
-            Write-Error "❌ No coverage files found - coverage data is required to enforce the 90% threshold"
+            Write-Error "❌ No coverage files found - coverage data is required to enforce the thresholds"
             exit 1
           }
           
@@ -304,9 +309,17 @@ jobs:
           Get-Content CoverageReport/Summary.txt
           Write-Host ""
           
-          # Parse coverage and enforce threshold per module (matching pr.yaml)
+          # Parse coverage and enforce the threshold per module, as Stage 2 of pr.yaml does
           $summaryContent = Get-Content CoverageReport/Summary.txt
-          $threshold = if ($env:CODECOV_MINIMUM) { [int]$env:CODECOV_MINIMUM } else { 90 }
+          $srcThreshold = [int]$env:CODECOV_MINIMUM
+          $testThreshold = [int]$env:CODECOV_TEST_MINIMUM
+
+          # Test assemblies are identified by location, never by name: a shipped package such as
+          # Wolfgang.Etl.TestKit contains "Test" and lives in src/.
+          $testAssemblies = @(Get-ChildItem -Path './tests' -Recurse -File -Include '*.csproj', '*.vbproj', '*.fsproj' | ForEach-Object {
+            $m = [regex]::Match((Get-Content $_.FullName -Raw), '<AssemblyName>([^<]+)</AssemblyName>')
+            if ($m.Success) { $m.Groups[1].Value.Trim() } else { $_.BaseName }
+          })
           $failedModules = @()
           $coverageFound = $false
           
@@ -316,12 +329,13 @@ jobs:
               $coverageFound = $true
               $module = $matches[1]
               $coverage = [decimal]$matches[2]
+              $threshold = if ($testAssemblies -contains $module) { $testThreshold } else { $srcThreshold }
               
               Write-Host "Checking module: '$module' - Coverage: ${coverage}%" -ForegroundColor Cyan
               
               if ($coverage -lt $threshold) {
                 Write-Host "  ❌ FAIL: Below ${threshold}% threshold" -ForegroundColor Red
-                $failedModules += "$module (${coverage}%)"
+                $failedModules += "$module (${coverage}%, needs ${threshold}%)"
               } else {
                 Write-Host "  ✅ PASS: Meets ${threshold}% threshold" -ForegroundColor Green
               }
@@ -339,7 +353,7 @@ jobs:
             Write-Host "==========================================" -ForegroundColor Red
             Write-Host "❌ COVERAGE GATE FAILED" -ForegroundColor Red
             Write-Host "==========================================" -ForegroundColor Red
-            Write-Host "Modules below ${threshold}% coverage: $($failedModules -join ', ')" -ForegroundColor Red
+            Write-Host "Modules below their threshold: $($failedModules -join ', ')" -ForegroundColor Red
             exit 1
           }
           
@@ -563,8 +577,8 @@ jobs:
           $srcProjects = Get-ChildItem -Path 'src' -Filter '*.csproj' -Recurse -ErrorAction SilentlyContinue
 
           if ($srcProjects.Count -eq 0) {
-            Write-Warning "No projects found in src/ - skipping SBOM generation"
-            return
+            Write-Error "No projects found in src/ - cannot generate the SBOM this release has to ship"
+            exit 1
           }
 
           foreach ($proj in $srcProjects) {
@@ -574,11 +588,13 @@ jobs:
             Write-Host "📋 Generating SBOM for $($proj.Name)" -ForegroundColor Cyan
             dotnet CycloneDX $proj.FullName --output $sbomDir --filename $sbomName --json
 
-            if ($LASTEXITCODE -ne 0) {
-              Write-Warning "⚠️ SBOM generation failed for $($proj.Name) - continuing"
-            } else {
-              Write-Host "✅ SBOM generated: $sbomName" -ForegroundColor Green
+            # Every release promises an SBOM, and the upload step attaches whatever *.bom.json it
+            # finds, so a missing one has to stop the release here.
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $sbomPath)) {
+              Write-Error "❌ SBOM generation failed for $($proj.Name) (exit code $LASTEXITCODE)"
+              exit 1
             }
+            Write-Host "✅ SBOM generated: $sbomName" -ForegroundColor Green
           }
 
 
@@ -604,8 +620,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rdbms: [sqlserver, postgres, mysql, mariadb, sqlite]
-        tfm: [net8.0, net10.0]
+        rdbms: [sqlserver, postgres, mysql, mariadb, cockroachdb, sqlite]
+        tfm: [net8.0, net10.0, net11.0]
 
     steps:
       - name: Checkout code
@@ -632,8 +648,10 @@ jobs:
             -o -name "*.Tests.Integration.fsproj" \) \
             | head -n1)
           if [ -z "$proj" ]; then
-            echo "ℹ️  No integration project found — skipping."
-            echo "found=false" >> "$GITHUB_OUTPUT"
+            # This repository always has one; a rename or move must not turn the gate into ten
+            # green cells that ran nothing.
+            echo "::error::No *.Tests.Integration project under ./tests - the release cannot be validated against the databases."
+            exit 1
           else
             echo "Integration project: $proj"
             echo "found=true" >> "$GITHUB_OUTPUT"
@@ -766,8 +784,9 @@ jobs:
           name: nuget-packages
           path: ./packages
 
-      - name: Install ApiCompat tool
-        run: dotnet tool install --global Microsoft.DotNet.ApiCompat.Tool
+      - name: Restore ApiCompat
+        # Pinned in .config/dotnet-tools.json at the tag; never installed unversioned.
+        run: dotnet tool restore
 
       - name: Run ApiCompat
         id: apicompat
@@ -842,6 +861,7 @@ jobs:
           # `while read` (not `for x in $(find ...)`) so filenames with
           # spaces or newlines don't wordsplit (shellcheck SC2044).
           exit_code=0
+          compared=0
           while IFS= read -r -d '' new_dll; do
             tfm=$(basename "$(dirname "$new_dll")")
             prev_dll="prev/pkg/lib/$tfm/Wolfgang.Etl.DbClient.dll"
@@ -851,11 +871,16 @@ jobs:
             fi
             echo ""
             echo "🔍 ApiCompat: $tfm"
-            if ! apicompat --left "$prev_dll" --right "$new_dll" "${suppression_args[@]}"; then
+            compared=$((compared + 1))
+            if ! dotnet tool run apicompat -- --left "$prev_dll" --right "$new_dll" "${suppression_args[@]}"; then
               echo "❌ ApiCompat FAILED for $tfm"
               exit_code=1
             fi
           done < <(find new/lib -name Wolfgang.Etl.DbClient.dll -print0)
+          if [ "$compared" -eq 0 ]; then
+            echo "::error::No target framework was compared with $prev_version - the gate has nothing to report on."
+            exit 1
+          fi
           exit $exit_code
 
   # SourceLink structural gate — verifies the freshly-packed .snupkg carries
@@ -880,6 +905,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          # The TFMs the package ships, read from the .nupkg itself.
+          nupkg=$(find packages -maxdepth 1 -name 'Wolfgang.Etl.DbClient.*.nupkg' ! -name '*.symbols.nupkg' | head -1)
+          if [ -z "$nupkg" ]; then
+            echo "::error::No runtime .nupkg in ./packages to read the target frameworks from."
+            exit 1
+          fi
+          shipped=$(mktemp -d)
+          unzip -q "$nupkg" -d "$shipped"
+          shipped_tfms=$(find "$shipped/lib" -name 'Wolfgang.Etl.DbClient.dll' | sed -e 's#/[^/]*$##' -e 's#.*/##' | sort)
+          if [ -z "$shipped_tfms" ]; then
+            echo "::error::$nupkg ships no lib/<tfm>/Wolfgang.Etl.DbClient.dll."
+            exit 1
+          fi
+
           snupkgs=$(find packages -maxdepth 1 -name 'Wolfgang.Etl.DbClient.*.snupkg' || true)
           if [ -z "$snupkgs" ]; then
             echo "❌ No .snupkg in ./packages — SourceLink verification cannot run."
@@ -904,6 +944,13 @@ jobs:
               echo "::endgroup::"
               continue
             fi
+
+            for tfm in $shipped_tfms; do
+              if [ ! -f "$work/lib/$tfm/Wolfgang.Etl.DbClient.pdb" ]; then
+                echo "::error::$snupkg has no PDB for $tfm, which the package ships."
+                fail=1
+              fi
+            done
 
             for pdb in $pdbs; do
               tfm=$(basename "$(dirname "$pdb")")
@@ -1007,6 +1054,12 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Checkout code
+        # For the tool manifest only.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -1020,8 +1073,9 @@ jobs:
           name: nuget-packages
           path: ./packages
 
-      - name: Install dotnet-symbol
-        run: dotnet tool install --global dotnet-symbol
+      - name: Restore dotnet-symbol
+        # Pinned in .config/dotnet-tools.json at the tag; never installed unversioned.
+        run: dotnet tool restore
 
       - name: Extract a representative DLL from the packed .nupkg
         shell: bash
@@ -1034,7 +1088,8 @@ jobs:
           fi
           mkdir -p probe
           unzip -q "$nupkg" -d probe
-          # Grab the net10.0 DLL if present, otherwise any TFM.
+          # Any TFM will do: the snupkg gate already checked that each one has its PDB. Name
+          # order puts netstandard2.0 last.
           dll=$(find probe/lib -name 'Wolfgang.Etl.DbClient.dll' | sort | tail -1)
           if [ -z "$dll" ]; then
             echo "::error::No runtime DLL in the packed .nupkg."
@@ -1048,7 +1103,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="$PATH:$HOME/.dotnet/tools"
 
           # nuget.org's symbol server URL (SSQP endpoint). dotnet-symbol
           # defaults to msdl.microsoft.com — override to hit nuget.org.
@@ -1060,7 +1114,7 @@ jobs:
           attempts=30
           for i in $(seq 1 "$attempts"); do
             echo "Attempt $i/$attempts — dotnet-symbol from $server"
-            if dotnet-symbol --symbols --server-path "$server" --output "$out" "$PROBE_DLL"; then
+            if dotnet tool run dotnet-symbol -- --symbols --server-path "$server" --output "$out" "$PROBE_DLL"; then
               # Success if a PDB actually landed in the output dir.
               if find "$out" -name '*.pdb' | grep -q .; then
                 echo "✅ Symbol server served the PDB on attempt $i."
@@ -1078,7 +1132,9 @@ jobs:
   # Note: reusable workflow jobs called via `uses:` do not require `runs-on` in the caller
   trigger-docs:
     name: Build & Deploy Documentation
-    needs: validate-release
+    # After the publish, not next to it: a release that a gate blocks must not replace the
+    # "latest" docs with a version nobody can install.
+    needs: [validate-release, publish-nuget]
     permissions:
       contents: write  # Required by docfx.yaml to push to gh-pages branch
     uses: ./.github/workflows/docfx.yaml  # zizmor: ignore[self-repository]

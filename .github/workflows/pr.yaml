@@ -1088,7 +1088,7 @@ jobs:
       fail-fast: false
       matrix:
         rdbms: [sqlserver, postgres, mysql, mariadb, cockroachdb, sqlite]
-        tfm: [net8.0, net10.0]
+        tfm: [net8.0, net10.0, net11.0]
 
     steps:
       # No explicit `ref`: on `pull_request` the default checkout is already the
@@ -1119,8 +1119,10 @@ jobs:
             -o -name "*.Tests.Integration.fsproj" \) \
             | head -n1)
           if [ -z "$proj" ]; then
-            echo "ℹ️  No integration project found — skipping."
-            echo "found=false" >> "$GITHUB_OUTPUT"
+            # This repository always has one; a rename or move must not turn the matrix green
+            # without running anything.
+            echo "::error::No *.Tests.Integration project under ./tests."
+            exit 1
           else
             echo "Integration project: $proj"
             echo "found=true" >> "$GITHUB_OUTPUT"

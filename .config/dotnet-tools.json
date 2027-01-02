@@ -57,6 +57,20 @@
         "dotnet-stryker"
       ],
       "rollForward": true
+    },
+    "microsoft.dotnet.apicompat.tool": {
+      "version": "11.0.101",
+      "commands": [
+        "apicompat"
+      ],
+      "rollForward": true
+    },
+    "dotnet-symbol": {
+      "version": "11.0.756701",
+      "commands": [
+        "dotnet-symbol"
+      ],
+      "rollForward": true
     }
   }
 }

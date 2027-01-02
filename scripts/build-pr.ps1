@@ -357,7 +357,8 @@ if (-not $SkipIntegration -and -not $SkipTests -and $failed.Count -eq 0) {
         Where-Object { $_.Name -match '\.Tests\.Integration\.(cs|vb|fs)proj$' }) | Select-Object -First 1
 
     if (-not $integrationProj) {
-        Write-Host "ℹ️  No integration project found — skipping."
+        Write-Fail "No *.Tests.Integration project under ./tests"
+        $failed += "Integration (no project)"
     }
     else {
         $dockerOk = $false
@@ -382,7 +383,7 @@ if (-not $SkipIntegration -and -not $SkipTests -and $failed.Count -eq 0) {
         # Parse TFMs from the integration project's csproj so this step stays in
         # sync if the project's TargetFrameworks ever change. Falls back to a
         # built-in default if the parse fails for any reason.
-        $tfmList = @('net8.0', 'net10.0')
+        $tfmList = @('net8.0', 'net10.0', 'net11.0')
         try {
             $integrationCsprojXml = [xml](Get-Content $integrationProj.FullName -Raw)
             $tfmRaw = $integrationCsprojXml.SelectSingleNode('//TargetFrameworks').'#text'
