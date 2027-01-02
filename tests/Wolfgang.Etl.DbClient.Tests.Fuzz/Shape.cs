@@ -3,7 +3,7 @@
 // class of record that DbCommandBuilder must handle:
 //
 //   SingleColumn         one column, no Key           → Update throws
-//   IdentityKeyOnly      identity Key, no other cols  → Update = "UPDATE t SET ... WHERE id = @Id" degenerate
+//   IdentityKeyOnly      identity Key + one column    → one-column Insert and Update
 //   IdentityKeyWithColumns  standard shape             → Update = full
 //   CompositeKey         two-Key WHERE                → covers AND join
 //   AllKey               every column is Key          → Update SET is empty (throws)

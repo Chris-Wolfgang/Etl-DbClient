@@ -1,19 +1,11 @@
-// Continuous fuzz over DbCommandBuilder's SQL emitter.
+// Invariants of DbCommandBuilder's SQL emitter over a fixed pool of
+// hand-written record types, through the public Build* entry points and
+// their per-type cache. The pool is the whole input domain: a higher
+// iteration count repeats the same types in another order. Generated
+// shapes are in GeneratedShapeFuzz.
 //
-// The per-PR unit + snapshot suites cover a handful of hand-picked record
-// shapes. Continuous fuzz asks CsCheck to generate hundreds of thousands
-// of parameterised inputs (via [Trait("Category", "Fuzz")]) and asserts
-// per-input invariants that MUST hold across every shape.
-//
-// Case count is controlled by:
-//   - CsCheck.Size (env var CsCheck_Size; default 100)
-//   - CsCheck.Iter (env var CsCheck_Iter; default 100)
-// The fuzz.yaml workflow sets both to 100_000 for the scheduled run and
-// a small number for local iteration.
-//
-// A failing input auto-shrinks to a minimal repro; CsCheck prints the
-// counter-example. The fuzz workflow attaches the repro to the auto-
-// filed issue.
+// The iteration count is CsCheck.Iter (env var CsCheck_Iter; default 100).
+// fuzz.yaml raises it for the scheduled run.
 //
 // Refs #129.
 
@@ -26,9 +18,8 @@ namespace Wolfgang.Etl.DbClient.Tests.Fuzz;
 
 public class DbCommandBuilderFuzz
 {
-    // Generator of "record shape" indices — CsCheck can't generate .NET
-    // types dynamically without Reflection.Emit, so we index into a
-    // static pool of hand-shaped test types that between them exercise:
+    // A static pool of hand-shaped test types, drawn by index, that between
+    // them exercise:
     // - identity key + regular columns
     // - composite key
     // - all-Key
@@ -51,10 +42,8 @@ public class DbCommandBuilderFuzz
     public void Select_is_stable_across_calls()
     {
         // Identity property: the cache means BuildSelect<T>() must
-        // return the exact same string on every call. Fuzz drives
-        // BOTH random type-pool indices AND concurrent access
-        // (via CsCheck's Sample) to shake out any missing lock /
-        // stale-cache bug that per-PR tests miss.
+        // return the exact same string on every call, whichever types
+        // were built in between and on whichever of CsCheck's threads.
         Gen.Int[0, TypePool.Length - 1].Sample(idx =>
         {
             var t = TypePool[idx];
@@ -78,14 +67,13 @@ public class DbCommandBuilderFuzz
             // BuildInsert supports:
             Assert.StartsWith("INSERT INTO ", sql, StringComparison.Ordinal);
             Assert.Contains(" VALUES ", sql, StringComparison.Ordinal);
-            // Every '@Param' occurrence in the VALUES clause must appear
-            // exactly once in the whole SQL (parameter list can't have
-            // duplicates).
+            // One parameter per column, and no parameter twice.
             var valuesIdx = sql.IndexOf(" VALUES ", StringComparison.Ordinal);
-            var afterValues = sql[valuesIdx..];
-            var paramCount = afterValues.Count(c => c == '@');
-            var paramColumnCount = CountColumnList(sql, valuesIdx);
-            Assert.Equal(paramColumnCount, paramCount);
+            var columns = ParenthesizedList(sql[..valuesIdx]);
+            var parameters = ParenthesizedList(sql[valuesIdx..]);
+            Assert.Equal(columns.Length, parameters.Length);
+            Assert.All(parameters, p => Assert.StartsWith("@", p, StringComparison.Ordinal));
+            Assert.Equal(parameters.Length, parameters.Distinct(StringComparer.Ordinal).Count());
         });
     }
 
@@ -132,12 +120,7 @@ public class DbCommandBuilderFuzz
             .MakeGenericMethod(recordType)
             .Invoke(null, null)!;
 
-    private static int CountColumnList(string sql, int valuesIdx)
-    {
-        // Count the params inside `(…)` between "INTO …(" and " VALUES ".
-        var openParen = sql.IndexOf('(');
-        var closeParen = sql.IndexOf(')', openParen);
-        if (openParen < 0 || closeParen < 0 || closeParen > valuesIdx) return 0;
-        return sql[openParen..closeParen].Count(c => c == ',') + 1;
-    }
+    // The items of the `(a, b, c)` list in `clause`. No name in the pool holds a comma or parenthesis.
+    private static string[] ParenthesizedList(string clause) =>
+        clause[(clause.IndexOf('(') + 1)..clause.IndexOf(')')].Split(", ");
 }
