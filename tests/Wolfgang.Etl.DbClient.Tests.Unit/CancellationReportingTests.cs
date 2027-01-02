@@ -83,11 +83,10 @@ public class CancellationReportingTests
 
 
 
-    private static async IAsyncEnumerable<ContractRecord> Rows(int count, Action<int>? beforeRow = null)
+    private static async IAsyncEnumerable<ContractRecord> Rows(int count)
     {
         for (var i = 1; i <= count; i++)
         {
-            beforeRow?.Invoke(i);
             yield return new ContractRecord { Name = "n" + i, Value = i };
             await Task.Yield();
         }
@@ -124,7 +123,7 @@ public class CancellationReportingTests
         (
             () => sut.LoadAsync
             (
-                Rows(3, i => CancelWhen(i == 2, cts)),
+                CancelBeforeSecondRow(cts),
                 cts.Token
             )
         );
@@ -136,12 +135,12 @@ public class CancellationReportingTests
 
 
 
-    private static void CancelWhen(bool condition, CancellationTokenSource cts)
+    private static async IAsyncEnumerable<ContractRecord> CancelBeforeSecondRow(CancellationTokenSource cts)
     {
-        if (condition)
-        {
-            cts.Cancel();
-        }
+        yield return new ContractRecord { Name = "n1", Value = 1 };
+        await Task.Yield();
+        cts.Cancel();
+        yield return new ContractRecord { Name = "n2", Value = 2 };
     }
 
 
