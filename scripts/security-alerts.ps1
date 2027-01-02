@@ -19,7 +19,9 @@
     -RequestAutofix asks GitHub for a Copilot Autofix on the listed code-scanning alerts (needs
     security-events: write) and records the outcome on the alert's issue.
 
-    A 403 on any alert listing is reported as a notice and that alert kind is skipped for the run —
+    An alert kind that cannot be listed is skipped for the run. That is a notice when the feature is off
+    (404) or no token that may read the kind is configured (403); any other failure, such as an expired
+    SECURITY_ALERTS_TOKEN or an outage, is an error and fails the run. Either way
     nothing is closed on the strength of a listing that failed, and the weekly summary is never closed
     (and is marked incomplete) while a kind is unavailable.
 
@@ -27,7 +29,8 @@
     Dependabot listings, which use SECURITY_ALERTS_TOKEN when set (fine-grained PAT: Secret scanning alerts
     read + Dependabot alerts read + Metadata read). GITHUB_TOKEN cannot read secret-scanning alerts even with
     security-events: read; Dependabot readability varies by account, so both are routed through the PAT.
-    Exit code is 1 if any issue create/close/comment failed, so a broken run is visible.
+    Exit code is 1 if a listing failed as above or any issue create/close/comment failed, so a broken
+    run is visible.
 .PARAMETER Repository
     owner/name. Defaults to GITHUB_REPOSITORY.
 .PARAMETER WeeklySummary
@@ -130,7 +133,19 @@ function Get-Alerts
             404 { 'feature not enabled or no analyses yet' }
             default { "HTTP $($r.status)" }
         }
-        Write-Host "::notice::$Kind alerts skipped: $hint"
+
+        # Only two cases are normal: the feature is off (404), or no token that may read this kind was
+        # ever configured (403). Anything else - an expired token, an outage - means alerts go
+        # untracked, so the run has to fail for somebody to notice.
+        if ($r.status -eq 404 -or ($r.status -eq 403 -and -not $token))
+        {
+            Write-Host "::notice::$Kind alerts skipped: $hint"
+        }
+        else
+        {
+            Write-Host "::error::$Kind alerts could not be listed: $hint"
+            $script:failures++
+        }
         return $null
     }
     $list = @($r.data)

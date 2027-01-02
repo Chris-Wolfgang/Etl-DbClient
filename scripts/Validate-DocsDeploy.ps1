@@ -278,25 +278,18 @@ try {
     }
 
     # ------------------------------------------------------------------
-    # 5. Check for known stale DocFX root artifacts
+    # 5. Check the site's own resources
     # ------------------------------------------------------------------
     Write-Host ""
-    Write-Host "5. Checking for stale DocFX root artifacts..."
+    Write-Host "5. Checking the site resources in public/..."
 
-    # 'public/' is a DocFX build artifact that should never appear at the
-    # gh-pages root; its presence means a previous deploy did not clean up.
-    # A hard failure (the .sh this replaced only warned): a botched deploy
-    # must not validate as good.
-    $stalePatterns = @('public')
-    $foundStale = $false
-    foreach ($p in $stalePatterns) {
-        if (Test-Path (Join-Path $workDir $p)) {
-            Write-Fail "Stale DocFX artifact at the gh-pages root: '$p' - a previous deploy did not clean up"
-            $foundStale = $true
-        }
+    # docfx writes the template bundle and the version picker to public/, and every page's
+    # footer loads the picker from there.
+    if (Test-Path (Join-Path $workDir 'public/version-picker.js')) {
+        Write-Pass "public/version-picker.js is deployed"
     }
-    if (-not $foundStale) {
-        Write-Pass "No known stale DocFX artifacts found at root"
+    else {
+        Write-Fail "public/version-picker.js is missing from the gh-pages root - the version dropdown cannot load"
     }
 }
 finally {
