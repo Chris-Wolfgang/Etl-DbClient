@@ -60,6 +60,26 @@ public class SkipModeAbortedTransactionTests
 
 
 
+#if !NET5_0_OR_GREATER
+    /// <summary>
+    /// A <see cref="DbException"/> that declares <c>SqlState</c> itself, as Npgsql's exceptions do on
+    /// the target frameworks whose <see cref="DbException"/> has no such member.
+    /// </summary>
+    [ExcludeFromCodeCoverage]
+    private sealed class OwnSqlStateException : DbException
+    {
+        internal OwnSqlStateException(string sqlState)
+            : base("provider failure")
+        {
+            SqlState = sqlState;
+        }
+
+        public string SqlState { get; }
+    }
+#endif
+
+
+
     /// <summary>
     /// A SQLite command that throws the exception <see cref="FailingConnection.FailFor"/> picks for
     /// the row's <c>@Age</c> instead of executing.
@@ -347,6 +367,24 @@ public class SkipModeAbortedTransactionTests
         Assert.Equal(2, sut.CurrentItemCount);
     }
 #else
+    [Fact]
+    public async Task LoadAsync_in_Skip_mode_before_net5_reads_the_SqlState_the_provider_declares()
+    {
+        using var conn = CreateConnection();
+        conn.FailFor = age => PostgresStyleFailures(age) is { } failure ? new OwnSqlStateException(failure.Message) : null;
+        var sut = CreateSkipLoader(conn);
+        var failed = new List<int>();
+        sut.RowFailed += (_, e) => failed.Add(e.Record.Age);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.LoadAsync(Rows(5)));
+
+        Assert.Contains("BatchCommitSize", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(new[] { 1 }, failed);
+    }
+
+
+
+    // The exception here declares no SqlState, so there is nothing to recognise the abort by.
     [Fact]
     public async Task LoadAsync_in_Skip_mode_before_net5_cannot_read_the_SqlState_and_skips_every_failed_row()
     {

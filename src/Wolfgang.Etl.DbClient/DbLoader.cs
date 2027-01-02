@@ -2048,16 +2048,23 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     /// <summary>
     /// <see langword="true"/> when <paramref name="ex"/> reports SQLSTATE <c>25P02</c>
     /// ("current transaction is aborted"), which PostgreSQL and CockroachDB return for every
-    /// statement after a failed one in the same transaction. <c>DbException.SqlState</c> exists
-    /// on net5.0 and later only, so on older targets this is always <see langword="false"/>.
+    /// statement after a failed one in the same transaction.
     /// </summary>
-    private static bool IsAbortedTransaction(Exception ex)
+    private static bool IsAbortedTransaction(Exception ex) =>
+        ex is DbException failure && string.Equals(GetSqlState(failure), "25P02", StringComparison.Ordinal);
+
+
+
+    private static string? GetSqlState(DbException failure)
     {
 #if NET5_0_OR_GREATER
-        return ex is DbException { SqlState: "25P02" };
+        return failure.SqlState;
 #else
-        _ = ex;
-        return false;
+        // DbException.SqlState arrived with net5.0. Npgsql's exception has declared a public property
+        // of that name on every target framework, so read it by name there; a provider without one
+        // has no SQLSTATE to report.
+        var property = failure.GetType().GetProperty("SqlState", typeof(string));
+        return property?.GetValue(failure) as string;
 #endif
     }
 
