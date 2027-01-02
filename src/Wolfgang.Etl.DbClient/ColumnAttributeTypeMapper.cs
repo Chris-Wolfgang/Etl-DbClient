@@ -63,7 +63,11 @@ internal static class ColumnAttributeTypeMapper
             return true;
         }
 
-        var columnMap = new CustomPropertyTypeMap(type, (t, columnName) => ResolveColumn(t, columnName, lookup)!);
+        // CustomPropertyTypeMap only ever offers the parameterless constructor, so a type without one
+        // (a positional record) needs the map that matches constructor parameters.
+        SqlMapper.ITypeMap columnMap = type.IsValueType || type.GetConstructor(Type.EmptyTypes) != null
+            ? new CustomPropertyTypeMap(type, (t, columnName) => ResolveColumn(t, columnName, lookup)!)
+            : new ColumnConstructorTypeMap(type, lookup);
         SqlMapper.SetTypeMap(type, columnMap);
         // Stryker disable once Boolean : Register discards the Lazy<bool> value, so the result only marks the type as registered
         return true;
@@ -116,6 +120,60 @@ internal static class ColumnAttributeTypeMapper
         }
 
         return lookup;
+    }
+
+
+
+    /// <summary>
+    /// The name of the property <paramref name="columnName"/> maps to, or the column name itself when
+    /// it maps to none. A positional record's constructor parameter has the name of its property, so
+    /// this is the name to look the parameter up by.
+    /// </summary>
+    internal static string ResolveMemberName(Type type, string columnName, Dictionary<string, PropertyInfo> lookup) =>
+        ResolveColumn(type, columnName, lookup)?.Name ?? columnName;
+
+
+
+    /// <summary>
+    /// Dapper type map for a <c>[Column]</c>-annotated type that is built through a constructor with
+    /// parameters: Dapper's own matching, applied to the property names the columns map to.
+    /// </summary>
+    private sealed class ColumnConstructorTypeMap : SqlMapper.ITypeMap
+    {
+        private readonly Type _type;
+        private readonly Dictionary<string, PropertyInfo> _lookup;
+        private readonly DefaultTypeMap _inner;
+
+
+
+        internal ColumnConstructorTypeMap(Type type, Dictionary<string, PropertyInfo> lookup)
+        {
+            _type = type;
+            _lookup = lookup;
+            _inner = new DefaultTypeMap(type);
+        }
+
+
+
+        public ConstructorInfo? FindConstructor(string[] names, Type[] types) =>
+            _inner.FindConstructor(Array.ConvertAll(names, MemberName), types);
+
+
+
+        public ConstructorInfo? FindExplicitConstructor() => _inner.FindExplicitConstructor();
+
+
+
+        public SqlMapper.IMemberMap? GetConstructorParameter(ConstructorInfo constructor, string columnName) =>
+            _inner.GetConstructorParameter(constructor, MemberName(columnName));
+
+
+
+        public SqlMapper.IMemberMap? GetMember(string columnName) => _inner.GetMember(MemberName(columnName));
+
+
+
+        private string MemberName(string columnName) => ResolveMemberName(_type, columnName, _lookup);
     }
 
 

@@ -33,7 +33,8 @@ namespace Wolfgang.Etl.DbClient;
 /// parameterless constructor is preferred, otherwise the public constructor whose
 /// parameters all name a column is used; a scalar <typeparamref name="TRecord"/>
 /// (primitive, <see cref="string"/>, <see cref="decimal"/>, enum, ...) reads the first
-/// column. A value that cannot be converted to the member type is reported as a
+/// column. A value that cannot be converted to the member type, or that a property setter or a
+/// constructor with parameters rejects, is reported as a
 /// <see cref="DataException"/>, the type Dapper uses, so
 /// <see cref="DbExtractor{TRecord}"/> error handling sees the same exception either way.
 /// </para>
@@ -65,15 +66,18 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
             columnNames[i] = reader.GetName(i);
         }
 
-        var lookup = ColumnAttributeTypeMapper.BuildColumnLookup(type, out _);
+        var lookup = ColumnAttributeTypeMapper.BuildColumnLookup(type, out var hasColumnAttributes);
         var parameterless = FindParameterlessConstructor(type);
         if (parameterless != null || type.IsValueType)
         {
-            var setters = BuildSetters(type, columnNames, lookup);
+            var setters = BuildSetters(type, columnNames, lookup, hasColumnAttributes);
             return r => Materialize(r, parameterless, setters);
         }
 
-        var constructor = FindColumnConstructor(type, columnNames, out var ordinals);
+        var memberNames = hasColumnAttributes
+            ? Array.ConvertAll(columnNames, c => ColumnAttributeTypeMapper.ResolveMemberName(type, c, lookup))
+            : columnNames;
+        var constructor = FindColumnConstructor(type, columnNames, memberNames, out var ordinals);
         var parameterTypes = Array.ConvertAll(constructor.GetParameters(), p => p.ParameterType);
         return r => Construct(r, constructor, ordinals, parameterTypes);
     }
@@ -84,7 +88,7 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
     {
         // Stryker disable once Conditional : constructor is the public parameterless constructor, which is exactly what Activator.CreateInstance(Type) invokes, so both branches build the same instance
         var instance = constructor != null
-            ? constructor.Invoke(parameters: null)
+            ? InvokeParameterless(constructor)
             : Activator.CreateInstance(typeof(TRecord))!;
 
         for (var i = 0; i < setters.Length; i++)
@@ -101,7 +105,7 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
                 continue;
             }
 
-            property.SetValue(instance, ConvertColumn(reader, i, value, property.PropertyType));
+            SetProperty(reader, i, value, property, instance);
         }
 
         return (TRecord)instance;
@@ -122,7 +126,47 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
                 : ConvertColumn(reader, ordinal, value, parameterType);
         }
 
-        return (TRecord)constructor.Invoke(args);
+        try
+        {
+            return (TRecord)constructor.Invoke(args);
+        }
+        catch (TargetInvocationException ex)
+        {
+            throw new DataException($"Error constructing {typeof(TRecord).FullName}: {ex.InnerException!.Message}", ex.InnerException);
+        }
+    }
+
+
+
+    // Dapper calls a parameterless constructor outside the block that turns failures into a
+    // DataException, so what it throws reaches the caller as it is. A constructor that takes no
+    // column values cannot fail because of the row.
+    private static object InvokeParameterless(ConstructorInfo constructor)
+    {
+        try
+        {
+            return constructor.Invoke(parameters: null);
+        }
+        catch (TargetInvocationException ex)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException!).Throw();
+            throw;
+        }
+    }
+
+
+
+    private static void SetProperty(DbDataReader reader, int ordinal, object value, PropertyInfo property, object instance)
+    {
+        var converted = ConvertColumn(reader, ordinal, value, property.PropertyType);
+        try
+        {
+            property.SetValue(instance, converted);
+        }
+        catch (TargetInvocationException ex)
+        {
+            throw ColumnFailure(reader, ordinal, value, property.PropertyType, ex.InnerException!);
+        }
     }
 
 
@@ -141,13 +185,21 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
     (
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type,
         string[] columnNames,
-        Dictionary<string, PropertyInfo> lookup
+        Dictionary<string, PropertyInfo> lookup,
+        bool hasColumnAttributes
     )
     {
         var setters = new PropertyInfo?[columnNames.Length];
         for (var i = 0; i < columnNames.Length; i++)
         {
-            var property = ColumnAttributeTypeMapper.ResolveColumn(type, columnNames[i], lookup);
+            // StrictColumnMapping only covers types with a [Column] attribute: a type without one goes
+            // through Dapper's own name matcher on the JIT, which never looks at the option.
+            lookup.TryGetValue(columnNames[i], out var property);
+            if (hasColumnAttributes)
+            {
+                property = ColumnAttributeTypeMapper.ResolveColumn(type, columnNames[i], lookup);
+            }
+
             setters[i] = property is { CanWrite: true } ? property : null;
         }
 
@@ -167,6 +219,7 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
     (
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type type,
         string[] columnNames,
+        string[] memberNames,
         out int[] ordinals
     )
     {
@@ -177,7 +230,7 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
             var matched = true;
             for (var p = 0; p < parameters.Length && matched; p++)
             {
-                ordinals[p] = Array.FindIndex(columnNames, c => string.Equals(c, parameters[p].Name, StringComparison.OrdinalIgnoreCase));
+                ordinals[p] = Array.FindIndex(memberNames, c => string.Equals(c, parameters[p].Name, StringComparison.OrdinalIgnoreCase));
                 matched = ordinals[p] >= 0;
             }
 
@@ -204,15 +257,19 @@ internal static class ReflectionRowMapper<[DynamicallyAccessedMembers(RecordMemb
         }
         catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or ArgumentException)
         {
-            throw new DataException
-            (
-                $"Error parsing column {ordinal.ToString(CultureInfo.InvariantCulture)} " +
-                $"({reader.GetName(ordinal)}={Convert.ToString(value, CultureInfo.InvariantCulture)} - {value.GetType().FullName}) " +
-                $"as {targetType.FullName}",
-                ex
-            );
+            throw ColumnFailure(reader, ordinal, value, targetType, ex);
         }
     }
+
+
+
+    private static DataException ColumnFailure(DbDataReader reader, int ordinal, object value, Type targetType, Exception inner) => new
+    (
+        $"Error parsing column {ordinal.ToString(CultureInfo.InvariantCulture)} " +
+        $"({reader.GetName(ordinal)}={Convert.ToString(value, CultureInfo.InvariantCulture)} - {value.GetType().FullName}) " +
+        $"as {targetType.FullName}",
+        inner
+    );
 
 
 
