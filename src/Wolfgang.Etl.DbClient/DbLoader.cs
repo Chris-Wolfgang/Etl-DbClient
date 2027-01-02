@@ -1088,27 +1088,12 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     )
     {
         var buffer = new List<TRecord>(_insertBatchSize);
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait
+        await foreach (var item in SelectItemsToLoadAsync(items, buffer, token).ConfigureAwait
             (
                 // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
                 false
             ))
         {
-            token.ThrowIfCancellationRequested();
-
-            if (CurrentItemCount + buffer.Count >= MaximumItemCount)
-            {
-                LogDebugMaxReached();
-                break;
-            }
-
-            if (CurrentSkippedItemCount < SkipItemCount)
-            {
-                IncrementCurrentSkippedItemCount();
-                LogDebugItemSkipped();
-                continue;
-            }
-
             buffer.Add(item);
 
             if (buffer.Count >= _insertBatchSize)
@@ -1796,6 +1781,60 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
 
 
+    /// <summary>
+    /// The items of <paramref name="items"/> this load writes: counts and drops the ones inside the
+    /// <c>SkipItemCount</c> window, and stops before pulling another item once
+    /// <c>MaximumItemCount</c> is reached, so the source never hands out an item that is thrown away.
+    /// </summary>
+    /// <param name="items">The source items.</param>
+    /// <param name="pending">
+    /// The caller's buffer of accepted items it has not written yet, or <see langword="null"/> when it
+    /// writes each item at once. <c>CurrentItemCount</c> only advances when a buffer is flushed, so
+    /// the buffered items have to be added to it.
+    /// </param>
+    /// <param name="token">Cancels the load.</param>
+    private async IAsyncEnumerable<TRecord> SelectItemsToLoadAsync
+    (
+        IAsyncEnumerable<TRecord> items,
+        List<TRecord>? pending,
+        [EnumeratorCancellation] CancellationToken token
+    )
+    {
+        var enumerator = items.GetAsyncEnumerator(token);
+        try
+        {
+            while (CurrentItemCount + (pending?.Count ?? 0) < MaximumItemCount)
+            {
+                // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
+                var pulled = await enumerator.MoveNextAsync().ConfigureAwait(false);
+                if (!pulled)
+                {
+                    yield break;
+                }
+
+                token.ThrowIfCancellationRequested();
+
+                if (CurrentSkippedItemCount < SkipItemCount)
+                {
+                    IncrementCurrentSkippedItemCount();
+                    LogDebugItemSkipped();
+                    continue;
+                }
+
+                yield return enumerator.Current;
+            }
+
+            LogDebugMaxReached();
+        }
+        finally
+        {
+            // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe
+            await enumerator.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+
+
     private async Task ExecuteItemsPerRowAsync
     (
         IAsyncEnumerable<TRecord> items,
@@ -1804,27 +1843,12 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         CancellationToken token
     )
     {
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait
+        await foreach (var item in SelectItemsToLoadAsync(items, pending: null, token).ConfigureAwait
             (
                 // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
                 false
             ))
         {
-            token.ThrowIfCancellationRequested();
-
-            if (CurrentItemCount >= MaximumItemCount)
-            {
-                LogDebugMaxReached();
-                break;
-            }
-
-            if (CurrentSkippedItemCount < SkipItemCount)
-            {
-                IncrementCurrentSkippedItemCount();
-                LogDebugItemSkipped();
-                continue;
-            }
-
             if (!IsDryRun && !await TryExecuteItemAsync(item, binder, transaction, token).ConfigureAwait
                 (
                     // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the if, so it hides no other mutant in the condition
@@ -1958,30 +1982,12 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     {
         var batch = new List<TRecord>(_batchSize);
 
-        await foreach (var item in items.WithCancellation(token).ConfigureAwait
+        await foreach (var item in SelectItemsToLoadAsync(items, batch, token).ConfigureAwait
             (
                 // Stryker disable once Boolean : ConfigureAwait(true) only changes the context the continuation resumes on, which no test or caller can observe. The comment sits on the argument, not the loop, so it hides no other mutant in the loop
                 false
             ))
         {
-            token.ThrowIfCancellationRequested();
-
-            // Stop accepting items once we've buffered enough to hit MaximumItemCount.
-            // CurrentItemCount only advances when a batch flushes, so the still-pending
-            // batch.Count must be included in the comparison.
-            if (CurrentItemCount + batch.Count >= MaximumItemCount)
-            {
-                LogDebugMaxReached();
-                break;
-            }
-
-            if (CurrentSkippedItemCount < SkipItemCount)
-            {
-                IncrementCurrentSkippedItemCount();
-                LogDebugItemSkipped();
-                continue;
-            }
-
             batch.Add(item);
 
             if (batch.Count >= _batchSize)
