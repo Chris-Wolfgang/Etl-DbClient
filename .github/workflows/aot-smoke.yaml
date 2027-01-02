@@ -6,26 +6,11 @@
 # IL3xxx warnings so we know which library surfaces the trimmer /
 # AOT compiler can't see through.
 #
-# Status: INFORMATIONAL / NON-BLOCKING today.
-#
-# Rationale: DbClient's runtime path is built on Dapper 2.1.66,
-# which currently has known trim/AOT gaps that no consumer can
-# annotate around from outside the library. Failing the PR gate
-# would block every merge on issues we can't fix without either
-# (a) a Dapper upgrade that lands its own AOT annotations, or
-# (b) rewriting the reflection paths in DbClient to something
-# trim-friendly (source-generator-driven — partially in progress
-# via #23). Until then, this workflow captures the warning-list
-# and surfaces it as a PR annotation so we can track direction of
-# travel without blocking merges.
-#
-# Blocking-mode plan:
-#   1. Land the source-generator (#23) UPDATE/DELETE/SELECT + Bind
-#      wire-up so reflection is optional at consumer opt-in.
-#   2. Consume Dapper release that ships trim annotations.
-#   3. Flip `continue-on-error` to false and enforce a max IL2xxx
-#      warning count via `--verbosity minimal` grep, as a
-#      regression gate.
+# Status: BLOCKING. Both job names are required checks. A publish that
+# fails, or a native binary that is missing or exits non-zero, fails the
+# job. The warning count is reported, not gated: what is left comes from
+# Dapper, which is not trim-annotated, and ADR 0003 keeps the code paths
+# behind it out of an AOT application.
 #
 # Refs #143.
 
@@ -42,10 +27,10 @@ on:
   # this check by name before merge, so a PR can't silently drop it.
   # pull_request is the correct trigger here.
   pull_request:
-    # No paths filter: the check reports on every PR, so it can later become a required
-    # status check (a path-skipped workflow never reports and would block the merge).
+    # No paths filter: the check is required, and a path-skipped workflow never reports,
+    # which would block the merge.
   push:
-    branches: [main, vNext]
+    branches: [main]
     paths:
       - "src/**"
       - "examples/Wolfgang.Etl.DbClient.Example.AotSmoke/**"
@@ -90,15 +75,12 @@ jobs:
       - name: Restore
         run: dotnet restore examples/Wolfgang.Etl.DbClient.Example.AotSmoke/Wolfgang.Etl.DbClient.Example.AotSmoke.csproj
 
-      # Non-blocking (see file header). Captures full trim/AOT
-      # warning output so we can trend and eventually gate.
+      # Captures the full trim/AOT warning output for the summary below.
       # PublishAot / PublishTrimmed / TrimmerSingleWarn live in the AotSmoke csproj, not on this
       # command line: a -p: property on the command line is global and flows into every
       # referenced project, including the library's net462 target, where AOT is unsupported
       # (NETSDK1207). That made this step fail every time, so the binary was never built or run.
       - name: Publish (PublishAot + PublishTrimmed)
-        id: publish
-        continue-on-error: true
         run: |
           set -o pipefail
           mkdir -p publish
@@ -143,22 +125,13 @@ jobs:
               echo "</details>"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-          {
-            echo ""
-            echo "**Gate mode**: non-blocking (informational). See workflow header for the plan to move to blocking."
-          } >> "$GITHUB_STEP_SUMMARY"
 
-      # Only meaningful if publish actually succeeded — otherwise
-      # skip cleanly instead of failing.
       - name: Run the AOT-published binary
-        if: steps.publish.outcome == 'success'
-        # Informational, like the publish step: report a crash without failing the job.
-        continue-on-error: true
         run: |
           bin=publish/Wolfgang.Etl.DbClient.Example.AotSmoke
           if [ ! -x "$bin" ]; then
-            echo "::warning::AOT-published binary not found at $bin — publish output layout may have changed."
-            exit 0
+            echo "::error::AOT-published binary not found at $bin — publish output layout may have changed."
+            exit 1
           fi
           "$bin"
 
@@ -172,7 +145,7 @@ jobs:
 
   # Second leg (fleet standard test-matrix item 4): the native binary is per-architecture, so the
   # managed ARM64 stages in pr.yaml do not cover it. Same steps as the linux-x64 leg above, and
-  # informational in the same way. The arm64 runner is free on public repositories only, so a
+  # blocking in the same way. The arm64 runner is free on public repositories only, so a
   # private repository skips this leg by condition.
   aot-smoke-linux-arm64:
     name: PublishAot + PublishTrimmed (linux-arm64)
@@ -200,15 +173,12 @@ jobs:
       - name: Restore
         run: dotnet restore examples/Wolfgang.Etl.DbClient.Example.AotSmoke/Wolfgang.Etl.DbClient.Example.AotSmoke.csproj
 
-      # Non-blocking (see file header). Captures full trim/AOT
-      # warning output so we can trend and eventually gate.
+      # Captures the full trim/AOT warning output for the summary below.
       # PublishAot / PublishTrimmed / TrimmerSingleWarn live in the AotSmoke csproj, not on this
       # command line: a -p: property on the command line is global and flows into every
       # referenced project, including the library's net462 target, where AOT is unsupported
       # (NETSDK1207). That made this step fail every time, so the binary was never built or run.
       - name: Publish (PublishAot + PublishTrimmed)
-        id: publish
-        continue-on-error: true
         run: |
           set -o pipefail
           mkdir -p publish
@@ -253,22 +223,13 @@ jobs:
               echo "</details>"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-          {
-            echo ""
-            echo "**Gate mode**: non-blocking (informational). See workflow header for the plan to move to blocking."
-          } >> "$GITHUB_STEP_SUMMARY"
 
-      # Only meaningful if publish actually succeeded — otherwise
-      # skip cleanly instead of failing.
       - name: Run the AOT-published binary
-        if: steps.publish.outcome == 'success'
-        # Informational, like the publish step: report a crash without failing the job.
-        continue-on-error: true
         run: |
           bin=publish/Wolfgang.Etl.DbClient.Example.AotSmoke
           if [ ! -x "$bin" ]; then
-            echo "::warning::AOT-published binary not found at $bin — publish output layout may have changed."
-            exit 0
+            echo "::error::AOT-published binary not found at $bin — publish output layout may have changed."
+            exit 1
           fi
           "$bin"
 
