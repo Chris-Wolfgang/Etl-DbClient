@@ -78,6 +78,13 @@
         "dotnet-counters"
       ],
       "rollForward": true
+    },
+    "microsoft.coyote.cli": {
+      "version": "1.8.0",
+      "commands": [
+        "coyote"
+      ],
+      "rollForward": true
     }
   }
 }

@@ -2,9 +2,9 @@
 #
 # The Tests.Concurrency project drives DbCommandBuilder's cache (and,
 # over time, other race-prone public APIs) through Microsoft Coyote's
-# TestingEngine. On a per-PR run the iteration budget is small
-# (default 100); the scheduled workflow bumps it to 10 000 so each
-# invariant is checked under a much wider set of interleavings.
+# TestingEngine. This workflow rewrites the assemblies first, so the engine
+# controls every task and await and explores the interleavings. The PR
+# stages run the same tests unrewritten, as a short stress loop.
 #
 # Refs #137.
 
@@ -51,6 +51,17 @@ jobs:
           dotnet build tests/Wolfgang.Etl.DbClient.Tests.Concurrency/Wolfgang.Etl.DbClient.Tests.Concurrency.csproj \
             --no-restore \
             --configuration Release
+
+      - name: Rewrite the assemblies for systematic testing
+        # Without this the engine controls nothing and every iteration is one ordinary run.
+        # The net10.0 build of the tool, by path: `dotnet coyote` starts the newest host the
+        # SDK has, and a .NET 11 host refuses to rewrite net10.0 assemblies.
+        shell: bash
+        run: |
+          dotnet tool restore
+          version=$(jq -er '.tools["microsoft.coyote.cli"].version' .config/dotnet-tools.json)
+          coyote="$HOME/.nuget/packages/microsoft.coyote.cli/$version/tools/net10.0/any/coyote.dll"
+          dotnet "$coyote" rewrite tests/Wolfgang.Etl.DbClient.Tests.Concurrency/coyote.rewrite.json
 
       - name: Run Coyote concurrency suite
         # Iteration count is read from an env var at test time; runtime-
