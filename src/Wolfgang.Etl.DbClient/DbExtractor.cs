@@ -935,9 +935,21 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             dataReader = reader;
             var parseRow = CreateRowParser(reader);
 
-            while (await reader.ReadAsync(token).ConfigureAwait(false))
+            // The limit is checked before the next row is read, so a bad row past it cannot fail a
+            // run that already has every row it asked for.
+            while (CurrentItemCount < MaximumItemCount && await reader.ReadAsync(token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
+                rowIndex++;
+
+                // Rows inside the skip window are discarded unmapped: each one uses up one slot, and
+                // a row that could not be mapped never reaches the error policy.
+                if (CurrentSkippedItemCount < SkipItemCount)
+                {
+                    IncrementCurrentSkippedItemCount();
+                    LogDebugRowSkipped(rowIndex);
+                    continue;
+                }
 
                 TRecord record;
                 try
@@ -953,7 +965,6 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
                     // surfacing lazily); those aren't per-row, and ReadAsync would likely keep
                     // throwing the same fault on every subsequent call, so routing them
                     // through ItemErrorAction.Skip would spin the loop instead of terminating.
-                    rowIndex++;
                     var action = HandleItemError
                     (
                         new ItemErrorContext
@@ -973,25 +984,14 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
                     continue;
                 }
 
-                rowIndex++;
-
-                if (rowIndex <= SkipItemCount)
-                {
-                    IncrementCurrentSkippedItemCount();
-                    LogDebugRowSkipped(rowIndex);
-                    continue;
-                }
-
-                if (CurrentItemCount >= MaximumItemCount)
-                {
-                    LogDebugMaxReached();
-                    LogExtractionCompleted();
-                    yield break;
-                }
-
                 LogDebugRowExtracted(rowIndex);
                 IncrementCurrentItemCount();
                 yield return record;
+            }
+
+            if (CurrentItemCount >= MaximumItemCount)
+            {
+                LogDebugMaxReached();
             }
 
             LogExtractionCompleted();
