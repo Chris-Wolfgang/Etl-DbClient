@@ -1,12 +1,12 @@
 # Continuous property-based fuzz.
 #
 # The Tests.Fuzz project runs in the per-PR unit sweep at CsCheck's
-# default case count (100 iterations, size 100). That's the short
+# default case count (100 iterations). That's the short
 # version — good enough to catch a regression, not enough to exercise
 # a shape a real consumer would hit once every million rows. This
 # workflow runs the same properties at a much larger case count on a
-# weekly cron: 100,000 iterations per property with a 30-minute
-# global time budget.
+# weekly cron: 100,000 iterations per property, within the job's
+# 60-minute timeout.
 #
 # Failing cases: CsCheck auto-shrinks and prints the counter-example
 # to test output. The workflow logs are captured as an artifact for
@@ -70,7 +70,7 @@ jobs:
             --configuration Release
 
       - name: Run fuzz suite
-        # CsCheck reads its iteration budget from CsCheck_Iterations at
+        # CsCheck reads its iteration budget from CsCheck_Iter at
         # runtime (the alternative — hardcoding in the source — would
         # require rebuilding to change the case count). The scheduled
         # value lives here so a maintainer can bump it without touching
@@ -83,9 +83,11 @@ jobs:
         # status still reflects the failure.
         id: fuzz-run
         continue-on-error: true
+        # Explicit bash runs with pipefail; the implicit default does not, and
+        # the step would then take tee's exit code instead of dotnet test's.
+        shell: bash
         env:
-          CsCheck_Iterations: ${{ inputs.iterations || '100000' }}
-          CsCheck_Timeout: "1800000"    # 30 min per property
+          CsCheck_Iter: ${{ inputs.iterations || '100000' }}
         run: |
           mkdir -p reports
           dotnet test tests/Wolfgang.Etl.DbClient.Tests.Fuzz/Wolfgang.Etl.DbClient.Tests.Fuzz.csproj \
@@ -96,6 +98,11 @@ jobs:
             --logger "trx;LogFileName=fuzz.trx" \
             --results-directory reports/ \
             2>&1 | tee reports/fuzz.log
+          # dotnet test exits 0 when the filter matches nothing.
+          if ! grep -qiE "total( tests)?:[[:space:]]*[1-9][0-9]*" reports/fuzz.log; then
+            echo "::error::Zero fuzz tests ran - does any test still carry Category=Fuzz?"
+            exit 1
+          fi
 
       - name: Upload fuzz reports
         if: always()
@@ -168,7 +175,7 @@ jobs:
               echo "CsCheck auto-shrinks failing cases. The counter-example should be visible near the end of the log below. Reproduce locally with:"
               echo ""
               echo '```'
-              echo 'CsCheck_Iterations=100000 CsCheck_Timeout=1800000 dotnet test tests/Wolfgang.Etl.DbClient.Tests.Fuzz --configuration Release --filter Category=Fuzz'
+              echo 'CsCheck_Iter=100000 dotnet test tests/Wolfgang.Etl.DbClient.Tests.Fuzz --configuration Release --filter Category=Fuzz'
               echo '```'
               echo ""
               echo "Close this issue once the property is fixed — the next scheduled failure re-opens a new one automatically."

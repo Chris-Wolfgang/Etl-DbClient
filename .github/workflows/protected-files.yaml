@@ -46,7 +46,17 @@ jobs:
           # Every file the PR adds, modifies, renames, copies or deletes — the API's view of
           # the PR diff against its merge base, so a PR that is merely behind main is not
           # blamed for files main changed since it branched.
-          mapfile -t all_changed < <(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          # One line per file; a rename carries its old name in a second column. Read into
+          # variables first: `set -e` cannot see a failure inside `< <(...)`, so a failed call
+          # used to look like "no protected files changed".
+          entries=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | [.filename, (.previous_filename // empty)] | @tsv')
+          expected=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.changed_files')
+          listed=$(grep -c . <<< "$entries" || true)
+          if [ "$listed" != "$expected" ]; then
+            echo "::error::The API listed $listed changed file(s) but the PR has $expected, so this PR cannot be classified. Re-run the job; a PR over the API's 3000-file limit has to be split."
+            exit 1
+          fi
+          mapfile -t all_changed < <(tr '\t' '\n' <<< "$entries" | sed '/^$/d')
           protected=(); other=()
           for file in "${all_changed[@]}"; do
             case "$file" in
