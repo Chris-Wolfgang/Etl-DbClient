@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Threading.Tasks;
 using Wolfgang.Etl.DbClient.Tests.Integration.Fixtures;
@@ -272,5 +274,78 @@ public abstract class DbExtractorIntegrationTestsBase
         Assert.Equal(2, results.Count);
         Assert.Equal("Item1", results[0].Name);
         Assert.Equal("Item2", results[1].Name);
+    }
+
+
+
+    // ---- Generated SQL, counting and schema validation -----------------------
+
+    [SkippableFact]
+    public async Task ExtractAsync_with_a_generated_SELECT_maps_every_column()
+    {
+        Skip.IfNot(Fixture.Available, Fixture.UnavailableReason);
+
+        using var conn = await Fixture.OpenConnectionAsync();
+        await Fixture.ResetSchemaAsync(conn);
+        await Fixture.SeedAsync(conn, rowCount: 3);
+
+        var extractor = new DbExtractor<ContractItem>(conn, new DbExtractorOptions { ValidateSchemaOnStart = true });
+
+        var results = await extractor.ExtractAsync().ToListAsync();
+
+        Assert.Equal
+        (
+            new[] { ("Item1", 10), ("Item2", 20), ("Item3", 30) },
+            results.OrderBy(r => r.Value).Select(r => (r.Name, r.Value))
+        );
+    }
+
+
+
+    [SkippableFact]
+    public async Task CountAsync_with_the_default_query_counts_the_filtered_rows()
+    {
+        Skip.IfNot(Fixture.Available, Fixture.UnavailableReason);
+
+        using var conn = await Fixture.OpenConnectionAsync();
+        await Fixture.ResetSchemaAsync(conn);
+        await Fixture.SeedAsync(conn, rowCount: 5);
+
+        var extractor = new DbExtractor<ContractItem>
+        (
+            conn,
+            "SELECT name AS Name, value AS Value FROM contract_items WHERE value > @min;",
+            new Dictionary<string, object> { ["min"] = 20 },
+            options: null
+        );
+
+        Assert.Equal(3, await extractor.CountAsync());
+    }
+
+
+
+    [SkippableFact]
+    public async Task ExtractAsync_with_ValidateSchemaOnStart_names_the_column_the_table_lacks()
+    {
+        Skip.IfNot(Fixture.Available, Fixture.UnavailableReason);
+
+        using var conn = await Fixture.OpenConnectionAsync();
+        await Fixture.ResetSchemaAsync(conn);
+
+        var extractor = new DbExtractor<ItemWithMissingColumn>(conn, new DbExtractorOptions { ValidateSchemaOnStart = true });
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () => await extractor.ExtractAsync().ToListAsync());
+
+        Assert.Contains("'no_such_column'", ex.Message, StringComparison.Ordinal);
+    }
+
+
+
+    // Abstract: validation fails before a record is ever created.
+    [Table("contract_items")]
+    public abstract record ItemWithMissingColumn
+    {
+        [Column("no_such_column")]
+        public abstract int Value { get; init; }
     }
 }

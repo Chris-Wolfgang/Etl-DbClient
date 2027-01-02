@@ -125,4 +125,32 @@ public sealed class SqlServerOutputParameterTests
 
         public byte[]? Photo { get; set; }
     }
+
+
+
+    // The library does not know the provider's limits, so a statement over them fails as a whole.
+    [SkippableFact]
+    public async Task A_multi_row_INSERT_over_the_2100_parameter_limit_fails_and_writes_nothing()
+    {
+        Skip.IfNot(_fixture.Available, _fixture.UnavailableReason);
+
+        using var conn = await _fixture.OpenConnectionAsync();
+        await _fixture.ResetSchemaAsync(conn);
+        var loader = new DbLoader<ContractItem>(conn, WriteMode.Insert, new DbLoaderOptions { InsertBatchSize = 1100 });
+
+        await Assert.ThrowsAsync<SqlException>
+        (
+            () => loader.LoadAsync
+            (
+                Enumerable
+                    .Range(1, 1100)
+                    .Select(i => new ContractItem { Name = "n", Value = i })
+                    .ToAsyncEnumerable()
+            )
+        );
+
+        using var count = conn.CreateCommand();
+        count.CommandText = "SELECT COUNT(*) FROM dbo.contract_items";
+        Assert.Equal(0, await count.ExecuteScalarAsync());
+    }
 }
