@@ -818,7 +818,9 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             CurrentItemCount,
             CurrentSkippedItemCount,
             _commandText,
-            _stopwatch.ElapsedMilliseconds
+            StartedAt,
+            _stopwatch.Elapsed,
+            totalItemCount: null
         );
     }
 

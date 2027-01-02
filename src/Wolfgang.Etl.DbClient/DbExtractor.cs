@@ -869,7 +869,8 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
             CurrentItemCount,
             CurrentSkippedItemCount,
             _commandText,
-            _stopwatch.ElapsedMilliseconds,
+            StartedAt,
+            _stopwatch.Elapsed,
             _totalItemCount
         );
     }

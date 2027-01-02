@@ -53,12 +53,36 @@ public record DbReport : Report
         long elapsedMilliseconds,
         int? totalItemCount
     )
-        : base(currentItemCount)
+        : this(currentItemCount, currentSkippedItemCount, commandText, startedAt: null, TimeSpan.FromMilliseconds(elapsedMilliseconds), totalItemCount)
+    {
+    }
+
+
+
+    /// <summary>
+    /// Initializes a new <see cref="DbReport"/> snapshot with the timing the base
+    /// <see cref="Report.ItemsPerSecond"/> and <see cref="Report.EstimatedRemaining"/> derive from.
+    /// </summary>
+    /// <param name="currentItemCount">The number of records processed so far.</param>
+    /// <param name="currentSkippedItemCount">The number of records skipped so far.</param>
+    /// <param name="commandText">The SQL command text being executed.</param>
+    /// <param name="startedAt">When the first record was processed, or <c>null</c> before it was.</param>
+    /// <param name="elapsed">The wall clock time since execution started.</param>
+    /// <param name="totalItemCount">The total number of records available, or <c>null</c> when unknown.</param>
+    internal DbReport
+    (
+        int currentItemCount,
+        int currentSkippedItemCount,
+        string commandText,
+        DateTimeOffset? startedAt,
+        TimeSpan elapsed,
+        int? totalItemCount
+    )
+        : base(currentItemCount, startedAt, elapsed, totalItemCount)
     {
         CurrentSkippedItemCount = currentSkippedItemCount;
         CommandText = commandText;
-        ElapsedMilliseconds = elapsedMilliseconds;
-        TotalItemCount = totalItemCount;
+        ElapsedMilliseconds = (long)elapsed.TotalMilliseconds;
     }
 
 
@@ -84,6 +108,6 @@ public record DbReport : Report
 
 
 
-    // TotalItemCount is inherited from Report (Wolfgang.Etl.Abstractions 0.14+).
-    // Assigned via the inherited setter inside the constructor.
+    // StartedAt, Elapsed and TotalItemCount are inherited from Report and go through its timing
+    // constructor: its init setters are not safe to call across target frameworks.
 }
