@@ -143,9 +143,11 @@ function Get-PrSuffix
 
     $subjects = & git log --format=%s --diff-filter=A -- $RelPath 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $subjects) { return '' }
+    # The suffix GitHub appends on squash comes last; an issue named in the title ("(#474) (#726)")
+    # comes before it.
     foreach ($s in @($subjects))
     {
-        if ($s -match '#(\d+)') { return " (#$($Matches[1]))" }
+        if ($s -match '\(#(\d+)\)\s*$' -or $s -match '#(\d+)') { return " (#$($Matches[1]))" }
     }
     return ''
 }
