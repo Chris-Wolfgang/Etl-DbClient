@@ -1106,7 +1106,9 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
         }
 
         var sanitized = SanitizeCommandTextForCount(_commandText);
-        var countSql = $"SELECT COUNT(*) FROM ({sanitized}) _count";
+
+        // The line break ends a trailing "-- comment", which would otherwise swallow the wrapper.
+        var countSql = $"SELECT COUNT(*) FROM ({sanitized}\n) _count";
         var param = Parameters ?? _dynamicParameters;
         // S2077: the formatted part is the caller's own extractor command text, wrapped as a
         // subquery; the wrapper adds no value interpolation and the caller's parameters are
@@ -1274,7 +1276,8 @@ public class DbExtractor<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRec
                 break;
         }
 
-        pagedCommandText = commandText + " " + PagingClauseTemplate;
+        // A line break, not a space: a trailing "-- comment" would swallow the clause.
+        pagedCommandText = commandText + "\n" + PagingClauseTemplate;
     }
 
 

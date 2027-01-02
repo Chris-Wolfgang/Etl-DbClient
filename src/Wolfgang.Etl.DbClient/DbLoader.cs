@@ -1189,30 +1189,80 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     /// <summary>
     /// Index of the last <c>VALUES</c> that is the keyword itself: a whole word, not the tail of an
     /// identifier, a quoted identifier or a parameter name (<c>@AllowedValues</c>, <c>[Values]</c>,
-    /// <c>t.Values</c>). <c>-1</c> when there is none.
+    /// <c>t.Values</c>), and not text inside a string literal, a quoted identifier or a comment.
+    /// <c>-1</c> when there is none.
     /// </summary>
     private static int FindValuesKeyword(string commandText)
     {
         const string keyword = "VALUES";
-        var idx = commandText.Length;
-        while (idx > 0)
+        var found = -1;
+        var i = 0;
+        while (i < commandText.Length)
         {
-            idx = commandText.LastIndexOf(keyword, idx - 1, StringComparison.OrdinalIgnoreCase);
-            if (idx < 0)
+            var next = SkipQuotedOrComment(commandText, i);
+            if (next > i)
             {
-                return -1;
+                i = next;
+                continue;
             }
 
-            var end = idx + keyword.Length;
-            var before = idx == 0 ? ' ' : commandText[idx - 1];
+            if (string.Compare(commandText, i, keyword, 0, keyword.Length, StringComparison.OrdinalIgnoreCase) != 0)
+            {
+                i++;
+                continue;
+            }
+
+            var end = i + keyword.Length;
+            var before = i == 0 ? ' ' : commandText[i - 1];
             var after = end >= commandText.Length ? ' ' : commandText[end];
             if (!IsIdentifierPart(before) && !IsIdentifierPart(after))
             {
-                return idx;
+                found = i;
             }
+
+            i = end;
         }
 
-        return -1;
+        return found;
+    }
+
+
+
+    // Index just past the string literal, quoted identifier or comment that starts at `start`, or
+    // `start` itself when none does. Comments count because an apostrophe in one ("-- don't") would
+    // otherwise open a string literal.
+    private static int SkipQuotedOrComment(string text, int start)
+    {
+        switch (text[start])
+        {
+            case '\'':
+                return SkipStringLiteral(text, start);
+            case '"':
+                return SkipPast(text, start + 1, "\"");
+            case '`':
+                return SkipPast(text, start + 1, "`");
+            case '[':
+                return SkipPast(text, start + 1, "]");
+            case '-' when StartsWith(text, start, "--"):
+                return SkipPast(text, start + 2, "\n");
+            case '/' when StartsWith(text, start, "/*"):
+                return SkipPast(text, start + 2, "*/");
+            default:
+                return start;
+        }
+    }
+
+
+
+    private static bool StartsWith(string text, int start, string value) =>
+        string.CompareOrdinal(text, start, value, 0, value.Length) == 0;
+
+
+
+    private static int SkipPast(string text, int start, string terminator)
+    {
+        var close = text.IndexOf(terminator, start, StringComparison.Ordinal);
+        return close == -1 ? text.Length : close + terminator.Length;
     }
 
 
@@ -1342,11 +1392,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     // Index just past the string literal starting at `start`; the end of the text when the literal
     // is unterminated. An escaped quote ('') needs no special case: it reads as this literal closing
     // and the next one opening at once, which skips exactly the same text.
-    private static int SkipStringLiteral(string text, int start)
-    {
-        var close = text.IndexOf('\'', start + 1);
-        return close == -1 ? text.Length : close + 1;
-    }
+    private static int SkipStringLiteral(string text, int start) => SkipPast(text, start + 1, "'");
 
 
 
