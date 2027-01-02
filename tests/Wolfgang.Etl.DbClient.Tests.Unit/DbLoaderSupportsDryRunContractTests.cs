@@ -14,10 +14,10 @@ namespace Wolfgang.Etl.DbClient.Tests.Unit;
 /// </summary>
 /// <remarks>
 /// The pre-existing <c>DbLoaderTests.LoadAsync_when_IsDryRun_is_true_does_not_write_to_database</c>
-/// is retained deliberately — it exercises the batched
-/// <see cref="DbLoader{TRecord}.InsertBatchSize"/> code path, which the
-/// contract tests don't reach (the contract's default per-row path goes
-/// through the loader base's <c>LoadWorkerAsync</c>). Property tests
+/// runs the same per-row path as the contract tests, and also checks that a dry run
+/// counts every record. The batched and multi-row dry runs are covered by
+/// <see cref="DbLoaderMutationContractTests"/> and <see cref="CoverageBackfillTests"/>.
+/// Property tests
 /// <c>IsDryRun_defaults_to_false</c> + <c>IsDryRun_set_and_get_roundtrips</c>
 /// in DbLoaderTests ARE subsumed and have been pruned from that file.
 /// </remarks>

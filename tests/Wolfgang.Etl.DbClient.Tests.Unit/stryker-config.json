@@ -12,9 +12,9 @@
     "mutation-level": "Standard",
     "concurrency": 4,
     "thresholds": {
-      "high": 80,
-      "low": 60,
-      "break": 0
+      "high": 99,
+      "low": 98,
+      "break": 98
     },
     "mutate": [
       "!**/GlobalUsings.cs",

@@ -5,8 +5,9 @@
 // SECOND-AND-BEYOND CALL for a given TRecord. A regression that
 // accidentally rebuilds the SQL on every call (e.g. someone drops the
 // cache lookup, or replaces the TypeMetadataCache with per-call
-// computation) would silently blow the perf-critical extractor + loader
-// paths — those hit these methods once per row.
+// computation) would make every extractor and loader that uses generated
+// SQL pay for the reflection again: they call these methods once per
+// instance, in the constructor.
 //
 // Documented no-alloc list (as-of the sha this file is committed at):
 //   * DbCommandBuilder.BuildSelect<T>()

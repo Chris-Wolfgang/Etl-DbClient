@@ -688,9 +688,9 @@ public class DbLoaderTests
     //
     // Property-contract coverage (defaults, roundtrip, set-back-to-false)
     // is provided by SupportsDryRunContractTests<DbLoader<T>> — see
-    // DbLoaderSupportsDryRunContractTests. Only the batched behavioural
-    // scenario remains here because the contract's default per-row path
-    // doesn't reach the InsertBatchSize code path.
+    // DbLoaderSupportsDryRunContractTests. This test covers the per-row path;
+    // the batched and multi-row dry runs are in DbLoaderMutationContractTests
+    // and CoverageBackfillTests.
     // ------------------------------------------------------------------
 
     [Fact]

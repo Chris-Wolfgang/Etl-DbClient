@@ -12,9 +12,8 @@ namespace Wolfgang.Etl.DbClient.Tests.Unit;
 /// <em>nothing</em> from its source.
 /// </summary>
 /// <remarks>
-/// The guard exists in <c>LoadWorkerAsync</c>, but nothing in this repository proved it — the
-/// TestKit loader contract base that covers this is not adopted here, only the dry-run one. These
-/// tests count actual reads rather than trusting the guard's presence.
+/// The guard is in <c>LoadWorkerAsync</c>. <see cref="DbLoaderTests"/> adopts the TestKit loader
+/// contract, which covers a pre-cancelled token; these tests add a count of the actual reads.
 /// <para>
 /// It matters more here than for most loaders: a database cursor is exactly the non-replayable
 /// source where a silently-drained first row cannot be recovered.

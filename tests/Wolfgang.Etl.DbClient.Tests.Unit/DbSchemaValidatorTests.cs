@@ -158,10 +158,8 @@ public class DbSchemaValidatorTests
     {
         // If the caller passed an already-open connection, the validator
         // must NOT close it — that would be a state-mutation the caller
-        // didn't ask for. (The closed-connection-reopen path is
-        // exercised by production consumers on real DBs; SQLite in-
-        // memory can't test it because :memory: is per-connection and
-        // Close destroys the database.)
+        // didn't ask for. (MessageContractTests covers a closed connection,
+        // with a shared-cache in-memory database that survives Close.)
         using var conn = CreateSeededConnection();
         Assert.Equal(ConnectionState.Open, conn.State);
 

@@ -30,8 +30,9 @@ public sealed class DocExamplesTests
         foreach (var file in Directory.EnumerateFiles(srcRoot, "*.cs", SearchOption.AllDirectories))
         {
             // Skip generated / obj / bin.
+            // The leading slash lets the folder checks match at the top level too.
             var rel = Path.GetRelativePath(srcRoot, file).Replace('\\', '/');
-            if (rel.Contains("/bin/") || rel.Contains("/obj/") || rel.EndsWith(".g.cs"))
+            if (("/" + rel).Contains("/bin/") || ("/" + rel).Contains("/obj/") || rel.EndsWith(".g.cs"))
             {
                 continue;
             }

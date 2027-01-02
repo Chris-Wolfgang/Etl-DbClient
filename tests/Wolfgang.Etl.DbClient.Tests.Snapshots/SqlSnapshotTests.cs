@@ -7,8 +7,8 @@
 //
 // First run of any test writes a `<name>.received.txt` alongside the
 // `<name>.verified.txt` snapshot. Review the .received file, and if the
-// change is intentional, replace the .verified file with it. The pre-
-// commit and CI runs both fail if a `.received.txt` is present.
+// change is intentional, replace the .verified file with it; the test fails
+// until then. `.received.*` files are git-ignored.
 //
 // Snapshot files land under tests/.../Snapshots/ per the #140 AC.
 //

@@ -201,9 +201,8 @@ public class EtlPipelineDbClientExtensionsTests
         var extractor = new DbExtractor<Widget>(src, "SELECT Id, Name FROM source ORDER BY Id");
         Assert.Null(extractor.ServerLimit);
 
-        // DbExtractor's paging is gated on BOTH ServerOffset AND ServerLimit
-        // being set (see DbExtractor.ApplyServerPaging), so setting both
-        // proves the setter path AND exercises paging end-to-end.
+        // ServerLimit alone switches paging on, from offset 0. Setting both
+        // proves both setters AND exercises paging end-to-end.
         await EtlPipeline
             .Create()
             .DbExtractor(extractor)
@@ -402,23 +401,22 @@ public class EtlPipelineDbClientExtensionsTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public async Task Loader_builder_CommandType_setter_forwards_to_loader()
+    public void Loader_builder_CommandType_setter_forwards_to_loader()
     {
         using var src = CreateSourceWithRows(1);
         using var dest = CreateEmptyDestination();
         var loader = new DbLoader<Widget>(dest, "INSERT INTO dest (Id, Name) VALUES (@Id, @Name)");
         Assert.Equal(CommandType.Text, loader.CommandType);
 
-        // Set via builder BEFORE RunAsync — the sink reads it at run time.
-        var chain = EtlPipeline
+        // A value other than the default, or a setter that does nothing would pass. The chain is not
+        // run: SQLite has no stored procedures.
+        _ = EtlPipeline
             .Create()
             .DbExtractor<Widget>(src, "SELECT Id, Name FROM source")
             .DbLoader(loader)
-            .CommandType(CommandType.Text);
+            .CommandType(CommandType.StoredProcedure);
 
-        await chain.RunAsync();
-
-        Assert.Equal(CommandType.Text, loader.CommandType);
+        Assert.Equal(CommandType.StoredProcedure, loader.CommandType);
     }
 
 
@@ -435,10 +433,13 @@ public class EtlPipelineDbClientExtensionsTests
             .Create()
             .DbExtractor<Widget>(src, "SELECT Id, Name FROM source")
             .DbLoader(loader)
-            .ManageConnection(false)
+            .ManageConnection(true)
             .RunAsync();
 
-        Assert.False(loader.ManageConnection);
+        Assert.True(loader.ManageConnection);
+
+        // The destination was already open, so the loader leaves it open.
+        Assert.Equal(ConnectionState.Open, dest.State);
     }
 
 
