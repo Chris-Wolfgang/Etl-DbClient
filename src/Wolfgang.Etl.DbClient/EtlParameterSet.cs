@@ -24,6 +24,11 @@ internal sealed class EtlParameterSet : SqlMapper.IParameterCallbacks
     private readonly IDictionary<string, object> _source;
     private readonly List<KeyValuePair<EtlParameter, IDbDataParameter>> _writeBack = new();
 
+    // The collection of the command this set was last bound to, so the caller's own parameters can be
+    // taken out of it again. A DbParameter belongs to one collection at a time: SqlClient and Npgsql
+    // reject an instance that is still in another command's.
+    private IDataParameterCollection? _boundTo;
+
     // Parameters the extractor adds itself (server paging). Kept separate so the caller's own
     // dictionary is never mutated - it is their object, and they may reuse it.
     private readonly Dictionary<string, object> _added = new(StringComparer.Ordinal);
@@ -44,8 +49,12 @@ internal sealed class EtlParameterSet : SqlMapper.IParameterCallbacks
     /// <returns><c>true</c> when any value is an <see cref="EtlParameter"/> or <see cref="DbParameter"/>.</returns>
     internal static bool IsNeededFor(IDictionary<string, object> source)
     {
-        return source.Values.Any(static value => value is EtlParameter or DbParameter);
+        return source.Values.Any(IsDescribed);
     }
+
+
+
+    private static bool IsDescribed(object? value) => value is EtlParameter or DbParameter;
 
 
 
@@ -61,8 +70,18 @@ internal sealed class EtlParameterSet : SqlMapper.IParameterCallbacks
         // query), so start each binding clean or write-back pairs from an earlier command
         // would be applied again with that command's stale parameter values.
         _writeBack.Clear();
+        ReleaseSuppliedParameters();
 
-        foreach (var entry in Entries())
+        // Plain values go through the library's own dictionary handling, so list expansion, DbString
+        // and type handlers work the same with or without a described parameter next to them.
+        var plain = Entries().Where(static entry => !IsDescribed(entry.Value)).ToList();
+        if (plain.Count > 0)
+        {
+            ((SqlMapper.IDynamicParameters)new DynamicParameters(plain)).AddParameters(command, identity);
+        }
+
+        _boundTo = command.Parameters;
+        foreach (var entry in _source)
         {
             switch (entry.Value)
             {
@@ -75,13 +94,6 @@ internal sealed class EtlParameterSet : SqlMapper.IParameterCallbacks
                 case EtlParameter described:
                     command.Parameters.Add(Materialize(command, entry.Key, described));
                     break;
-
-                default:
-                    var plain = command.CreateParameter();
-                    plain.ParameterName = entry.Key;
-                    plain.Value = entry.Value ?? (object)DBNull.Value;
-                    command.Parameters.Add(plain);
-                    break;
             }
         }
     }
@@ -92,7 +104,7 @@ internal sealed class EtlParameterSet : SqlMapper.IParameterCallbacks
     /// <remarks>
     /// Runs after the command completes. Only <see cref="EtlParameter"/> values need this — a
     /// caller-supplied <see cref="DbParameter"/> is the command's own parameter, so the provider
-    /// has already populated it.
+    /// has already populated it, and here it is only released so the caller can use it again.
     /// </remarks>
     public void OnCompleted()
     {
@@ -100,6 +112,27 @@ internal sealed class EtlParameterSet : SqlMapper.IParameterCallbacks
         {
             pair.Key.SetValue(pair.Value.Value);
         }
+
+        ReleaseSuppliedParameters();
+    }
+
+
+
+    // Takes the caller's own DbParameter instances out of the command they were last bound to. Also
+    // called before each binding, because a command that fails never reaches OnCompleted.
+    private void ReleaseSuppliedParameters()
+    {
+        foreach (var supplied in _source.Values.OfType<DbParameter>())
+        {
+            // Contains first: a provider may have cleared or reused the collection since, and
+            // SqlClient's Remove throws for a parameter it does not hold.
+            if (_boundTo?.Contains(supplied) == true)
+            {
+                _boundTo.Remove(supplied);
+            }
+        }
+
+        _boundTo = null;
     }
 
 

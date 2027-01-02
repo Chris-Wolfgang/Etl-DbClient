@@ -1135,7 +1135,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
         var template = plan.Template;
         var paramSpans = plan.ParamSpans;
         var parameterKeys = plan.ParameterKeys;
-        var getters = plan.Getters;
+        var bindings = plan.Bindings;
 
         var sb = new System.Text.StringBuilder(MultiRowInsertCapacity(prefix.Length, template.Length, batch.Count));
         sb.Append(prefix);
@@ -1162,7 +1162,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
                 var paramKey = parameterKeys[(i * spanCount) + p];
                 sb.Append(paramKey);
-                dp.Add(paramKey, getters[p](batch[i]));
+                bindings[p].AddTo(dp, paramKey, batch[i]);
 
                 cursor = span.Start + span.Length;
             }
@@ -1428,19 +1428,67 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
 
     /// <summary>
-    /// Compiled, cached getters for <paramref name="properties"/>, so the multi-row INSERT binder
-    /// does not go through <see cref="System.Reflection.PropertyInfo.GetValue(object)"/> for
-    /// every cell.
+    /// What binding <paramref name="properties"/> needs: a compiled, cached getter for each, so a
+    /// binder does not go through <see cref="System.Reflection.PropertyInfo.GetValue(object)"/> for
+    /// every cell, and the database type its nulls are sent with.
     /// </summary>
-    private static Func<TRecord, object?>[] GetPropertyGetters(IReadOnlyList<System.Reflection.PropertyInfo> properties)
+    private static PropertyBinding[] GetPropertyBindings(IReadOnlyList<System.Reflection.PropertyInfo> properties)
     {
-        var getters = new Func<TRecord, object?>[properties.Count];
+        var bindings = new PropertyBinding[properties.Count];
         for (var i = 0; i < properties.Count; i++)
         {
-            getters[i] = PropertyGetterCache.GetOrAdd(properties[i], CreatePropertyGetter);
+            bindings[i] = new PropertyBinding
+            (
+                PropertyGetterCache.GetOrAdd(properties[i], CreatePropertyGetter),
+                GetNullDbType(properties[i])
+            );
         }
 
-        return getters;
+        return bindings;
+    }
+
+
+
+    /// <summary>
+    /// The type Dapper's own record binder declares for <paramref name="property"/>, or
+    /// <see langword="null"/> when it leaves the type to the provider. A null value carries no type
+    /// of its own, and SqlClient then assumes <c>nvarchar</c>, which SQL Server will not convert to
+    /// <c>varbinary</c>.
+    /// </summary>
+    private static DbType? GetNullDbType(System.Reflection.PropertyInfo property)
+    {
+#pragma warning disable CS0618 // Dapper marks the lookup as internal plumbing, but it is the only way to see its type map, AddTypeMap calls included.
+        var dbType = SqlMapper.LookupDbType(property.PropertyType, property.Name, demand: false, out var handler);
+#pragma warning restore CS0618
+
+        // Object means "no mapping", a handler sets the type itself, and a negative value is Dapper's
+        // marker for a list to expand.
+        return handler is null && dbType is >= 0 and not DbType.Object ? dbType : null;
+    }
+
+
+
+    /// <summary>Reads one property of a record into a command parameter.</summary>
+    internal sealed class PropertyBinding
+    {
+        private readonly Func<TRecord, object?> _getter;
+        private readonly DbType? _nullDbType;
+
+
+
+        internal PropertyBinding(Func<TRecord, object?> getter, DbType? nullDbType)
+        {
+            _getter = getter;
+            _nullDbType = nullDbType;
+        }
+
+
+
+        internal void AddTo(DynamicParameters parameters, string name, TRecord record)
+        {
+            var value = _getter(record);
+            parameters.Add(name, value, value is null ? _nullDbType : null);
+        }
     }
 
 
@@ -1549,7 +1597,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             names[i] = selected[i].Name;
         }
 
-        return new ReflectionParameterBinder(names, GetPropertyGetters(selected));
+        return new ReflectionParameterBinder(names, GetPropertyBindings(selected));
     }
 
 
@@ -1587,14 +1635,14 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
     internal sealed class ReflectionParameterBinder
     {
         private readonly string[] _names;
-        private readonly Func<TRecord, object?>[] _getters;
+        private readonly PropertyBinding[] _bindings;
 
 
 
-        internal ReflectionParameterBinder(string[] names, Func<TRecord, object?>[] getters)
+        internal ReflectionParameterBinder(string[] names, PropertyBinding[] bindings)
         {
             _names = names;
-            _getters = getters;
+            _bindings = bindings;
         }
 
 
@@ -1609,7 +1657,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             var parameters = new DynamicParameters();
             for (var i = 0; i < _names.Length; i++)
             {
-                parameters.Add(_names[i], _getters[i](record));
+                _bindings[i].AddTo(parameters, _names[i], record);
             }
 
             return parameters;
@@ -1700,7 +1748,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
                 prefix,
                 template,
                 templateParams.Spans,
-                GetPropertyGetters(GetMappedProperties(paramNames)),
+                GetPropertyBindings(GetMappedProperties(paramNames)),
                 BuildRowParameterKeys(paramNames, _insertBatchSize)
             );
 
@@ -1747,14 +1795,14 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
             string prefix,
             string template,
             IReadOnlyList<ParamSpan> paramSpans,
-            Func<TRecord, object?>[] getters,
+            PropertyBinding[] bindings,
             string[] parameterKeys
         )
         {
             Prefix = prefix;
             Template = template;
             ParamSpans = paramSpans;
-            Getters = getters;
+            Bindings = bindings;
             ParameterKeys = parameterKeys;
         }
 
@@ -1772,7 +1820,7 @@ public class DbLoader<[DynamicallyAccessedMembers(RecordMembers.Mapped)] TRecord
 
 
 
-        internal Func<TRecord, object?>[] Getters { get; }
+        internal PropertyBinding[] Bindings { get; }
 
 
 

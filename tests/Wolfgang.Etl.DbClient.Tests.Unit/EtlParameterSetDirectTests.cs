@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using Dapper;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -167,9 +168,8 @@ public class EtlParameterSetDirectTests
 
         sut.Add("@PageLimit", 10L);
 
-        using var command = NewCommand();
-        sut.AddParameters(command, null!);
-
-        Assert.Equal(2, command.Parameters.Count);
+        // Through Dapper, which supplies the query identity that plain values are bound with.
+        using var conn = TestDb.CreateConnection();
+        Assert.Equal(11, conn.ExecuteScalar<int>("SELECT @other + @PageLimit", sut));
     }
 }
