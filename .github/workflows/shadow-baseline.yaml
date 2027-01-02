@@ -160,7 +160,12 @@ jobs:
         run: |
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
-          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          # The token goes into a header on each command, never into the remote URL or .git/config,
+          # where later steps and error output could read it.
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"; }
 
           git add dev/shadow/
           if git diff --cached --quiet; then
@@ -175,12 +180,12 @@ jobs:
           # vs dev/bench/<rdbms> vs the docs root), so rebase is always
           # conflict-free.
           for attempt in 1 2 3 4 5; do
-            if git push origin gh-pages; then
+            if git_auth push origin gh-pages; then
               echo "Pushed on attempt $attempt"
               exit 0
             fi
             echo "Push failed on attempt $attempt — fetching + rebasing"
-            git fetch origin gh-pages
+            git_auth fetch origin gh-pages
             git rebase origin/gh-pages
           done
 

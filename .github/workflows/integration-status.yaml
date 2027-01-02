@@ -5,9 +5,9 @@ name: Integration Status (per-RDBMS badges → gh-pages)
 # README badges read those JSONs via https://img.shields.io/endpoint?url=...
 #
 # Why a dedicated workflow (rather than reusing pr.yaml's test-integration)?
-# pr.yaml runs on `pull_request` events only, so it never reports on main
-# itself. To keep the per-RDBMS badges in sync with what's actually on main,
-# we re-run the matrix on every push to main and write fresh status JSONs.
+# pr.yaml also runs its matrix on pushes to main, but it holds no write scope
+# and gates merges; this one only reports, and needs `contents: write` to put
+# the status JSONs on gh-pages. So the matrix runs twice per merge.
 #
 # Why aggregate per-RDBMS instead of per-cell (rdbms × tfm)? The "Tested
 # Databases" matrix in README has one row per RDBMS; users care whether
@@ -51,7 +51,7 @@ jobs:
       fail-fast: false
       matrix:
         rdbms: [sqlserver, postgres, mysql, mariadb, cockroachdb, sqlite]
-        tfm: [net8.0, net10.0]
+        tfm: [net8.0, net10.0, net11.0]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,6 +75,8 @@ jobs:
             -o -name "*.Tests.Integration.fsproj" \) \
             | head -n1)
           if [ -z "$proj" ]; then
+            # Recorded as "skipped" below, so the badge says unknown, not passing.
+            echo "::warning::No *.Tests.Integration project under ./tests."
             echo "found=false" >> "$GITHUB_OUTPUT"
           else
             echo "found=true" >> "$GITHUB_OUTPUT"
@@ -102,7 +104,9 @@ jobs:
             --framework ${{ matrix.tfm }} \
             --filter "Category=${{ matrix.rdbms }}" \
             -p:TreatWarningsAsErrors=true \
-            --logger "console;verbosity=normal" 2>&1)
+            --logger "console;verbosity=normal" \
+            --logger "trx;LogFileName=integration.trx" \
+            --results-directory ./TestResults-Integration 2>&1)
           rc=$?
           echo "$out"
 
@@ -110,7 +114,21 @@ jobs:
             echo "no_tests=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          exit $rc
+          [ $rc -eq 0 ] || exit $rc
+
+          # Without Docker every fixture skips its tests and dotnet test still exits 0. Such a run
+          # says nothing about the database, so it is not a success (pr.yaml fails on it, #357).
+          python3 - <<'PY' || echo "no_tests=true" >> "$GITHUB_OUTPUT"
+          import sys, xml.etree.ElementTree as ET
+          try:
+              counters = ET.parse('TestResults-Integration/integration.trx').getroot().find('.//{*}Counters')
+              total, executed = int(counters.get('total')), int(counters.get('executed'))
+          except Exception as ex:
+              sys.exit(f'::warning::Cannot read the test results: {ex}')
+          print(f'total={total} executed={executed}')
+          if executed == 0 or executed != total:
+              sys.exit(f'::warning::{total - executed} of {total} test(s) did not run.')
+          PY
 
       - name: Record cell outcome
         if: always()
@@ -123,8 +141,8 @@ jobs:
         run: |
           mkdir -p _status
           # outcome is "success", "failure", "skipped", or — when the filter
-          # matched zero tests — we override to "skipped" so the aggregator
-          # doesn't treat a missing trait as a failing badge.
+          # matched zero tests or the tests skipped themselves — we override to
+          # "skipped", which the aggregator reports as neither passing nor failing.
           if [ "$NO_TESTS" = "true" ]; then
             outcome="skipped"
           else
@@ -178,20 +196,27 @@ jobs:
           mkdir -p dev/status
 
           # An RDBMS is "passing" iff EVERY (rdbms, tfm) cell succeeded.
-          # Any failure → "failing". Any skip (with no failures) → "unknown".
+          # Any failure → "failing". Any skip (with no failures) → "unknown",
+          # and so is an RDBMS no cell reported on (lost runner, failed upload).
           for rdbms in sqlserver postgres mysql mariadb cockroachdb sqlite; do
-            aggregate="passing"
-            color="brightgreen"
+            aggregate="unknown"
+            color="lightgrey"
+            cells=0
+            succeeded=0
             for file in "_status/${rdbms}"__*.txt; do
               [ -f "$file" ] || continue
+              cells=$((cells + 1))
               outcome=$(tr -d '[:space:]' < "$file")
               echo "  ${rdbms} → $(basename "$file" .txt): $outcome"
               case "$outcome" in
-                success)   ;;
+                success)   succeeded=$((succeeded + 1)) ;;
                 failure)   aggregate="failing"; color="red"; break ;;
-                *)         aggregate="unknown"; color="lightgrey" ;;
               esac
             done
+            if [ "$cells" -gt 0 ] && [ "$succeeded" -eq "$cells" ]; then
+              aggregate="passing"
+              color="brightgreen"
+            fi
 
             # Pretty label per RDBMS (keep parity with README copy).
             case "$rdbms" in
@@ -221,7 +246,12 @@ jobs:
         run: |
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
-          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          # The token goes into a header on each command, never into the remote URL or .git/config,
+          # where later steps and error output could read it.
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git_auth() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"; }
 
           git add dev/status/
           if git diff --cached --quiet; then
@@ -235,12 +265,12 @@ jobs:
           # writer touches a distinct subdir (dev/status vs dev/bench/<rdbms>
           # vs the docs root), so rebase is always conflict-free.
           for attempt in 1 2 3 4 5; do
-            if git push origin gh-pages; then
+            if git_auth push origin gh-pages; then
               echo "Pushed on attempt $attempt"
               exit 0
             fi
             echo "Push failed on attempt $attempt — fetching + rebasing"
-            git fetch origin gh-pages
+            git_auth fetch origin gh-pages
             git rebase origin/gh-pages
           done
 

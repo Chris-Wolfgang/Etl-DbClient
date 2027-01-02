@@ -88,6 +88,10 @@ jobs:
             --framework net10.0
 
       - name: Run tests (net10.0, TRX logger)
+        # The cell still has to hand over its manifest when a test fails: that is the result the
+        # comparison is for. "Fail on test failures" below fails the cell afterwards.
+        id: tests
+        continue-on-error: true
         shell: bash
         run: |
           dotnet test tests/Wolfgang.Etl.DbClient.Tests.Unit/Wolfgang.Etl.DbClient.Tests.Unit.csproj \
@@ -135,9 +139,18 @@ jobs:
           path: manifests/${{ matrix.label }}.tsv
           retention-days: 30
 
+      - name: Fail on test failures
+        if: steps.tests.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::error::Tests failed on ${{ matrix.label }}."
+          exit 1
+
   compare:
     name: Diff manifests across platforms
     needs: test
+    # Also when a cell failed: a platform that diverges is exactly what this job reports.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
